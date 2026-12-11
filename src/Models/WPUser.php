@@ -37,7 +37,9 @@ class WPUser extends Model implements AuthUser
     ];
 
     protected $guard = [
-        'id'
+        'id',
+        'wp_capabilities',
+        'wp_user_level',
     ];
 
     protected $private = [
@@ -391,6 +393,7 @@ class WPUser extends Model implements AuthUser
     public function saveMeta( $fields )
     {
         $fields = $this->getFilteredMetaFields( $fields );
+        $fields = $this->removeGuardedMetaFields( $fields );
         $id = $this->getID();
         if ( ! empty( $fields ) && ! empty( $id )) :
             foreach ($fields as $key => $value) :
@@ -413,6 +416,40 @@ class WPUser extends Model implements AuthUser
         endif;
 
         return $this;
+    }
+
+    /**
+     * Remove reserved user meta fields
+     *
+     * Some user meta keys are managed internally by WordPress and are not
+     * meant to be set from mass-assigned field data. They are stripped before
+     * meta is saved. The set is table-prefix and multisite aware and can be
+     * adjusted with the typerocket_wpuser_guarded_meta filter.
+     *
+     * @param array $fields
+     *
+     * @return array
+     */
+    protected function removeGuardedMetaFields( $fields )
+    {
+        if ( empty( $fields ) || ! is_array( $fields ) ) {
+            return $fields;
+        }
+
+        global $wpdb;
+        $prefix = preg_quote( $wpdb->base_prefix, '/' );
+        $pattern = '/^' . $prefix . '(\d+_)?(capabilities|user_level)$/';
+
+        foreach ( array_keys( $fields ) as $key ) {
+            $guarded = $key === 'session_tokens' || (bool) preg_match( $pattern, (string) $key );
+            $guarded = apply_filters( 'typerocket_wpuser_guarded_meta', $guarded, $key, $this );
+
+            if ( $guarded ) {
+                unset( $fields[ $key ] );
+            }
+        }
+
+        return $fields;
     }
 
     /**
