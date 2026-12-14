@@ -843,6 +843,110 @@ class JobQueueTest extends TestCase
         $this->assertTrue($this->actionExists($running));
     }
 
+    /**
+     * @return array{pending:int,complete:int,failed:int,canceled:int} actions that belong to another plugin
+     */
+    protected function makeOneOtherPluginActionOfEachStatus(): array
+    {
+        global $wpdb;
+
+        $hook = 'jobqueuetest_other_plugin_hook';
+        $ids = [];
+        $now = gmdate('Y-m-d H:i:s');
+
+        foreach (['pending', 'complete', 'failed', 'canceled'] as $status) {
+            // The args mention the TypeRocket prefix on purpose: only the hook may decide.
+            $id = as_schedule_single_action(time() + 3600, $hook, [Queue::HOOK_PREFIX . $status]);
+            // A last attempt date keeps Action Scheduler's own cleanup from treating these as old.
+            $wpdb->update(
+                $wpdb->prefix . 'actionscheduler_actions',
+                ['status' => $status, 'last_attempt_gmt' => $now, 'last_attempt_local' => $now],
+                ['action_id' => $id]
+            );
+            $ids[$status] = $id;
+        }
+
+        $this->flushStore();
+
+        return $ids;
+    }
+
+    protected function deleteActions(array $ids): void
+    {
+        foreach ($ids as $id) {
+            if ($this->actionExists($id)) {
+                \ActionScheduler::store()->delete_action($id);
+            }
+        }
+    }
+
+    public function testRemoveJobsRemovesAllPluginsActionsByDefault()
+    {
+        $ours = $this->makeOneActionOfEachStatus();
+        $theirs = $this->makeOneOtherPluginActionOfEachStatus();
+
+        try {
+            Queue::removeJobsFailed();
+
+            $this->assertRemoved($ours, ['failed']);
+            $this->assertRemoved($theirs, ['failed']);
+
+            Queue::removeJobsByStatus(['canceled']);
+
+            $this->assertRemoved($ours, ['failed', 'canceled']);
+            $this->assertRemoved($theirs, ['failed', 'canceled']);
+
+            Queue::removeJobsAll();
+
+            $this->assertRemoved($ours, ['pending', 'complete', 'failed', 'canceled']);
+            $this->assertRemoved($theirs, ['pending', 'complete', 'failed', 'canceled']);
+        } finally {
+            $this->deleteActions($theirs);
+        }
+    }
+
+    public function testRemoveJobsCanTargetTypeRocketJobsOnly()
+    {
+        $ours = $this->makeOneActionOfEachStatus();
+        $theirs = $this->makeOneOtherPluginActionOfEachStatus();
+
+        try {
+            Queue::removeJobsFailed(true);
+
+            $this->assertRemoved($ours, ['failed']);
+            $this->assertRemoved($theirs, []);
+
+            Queue::removeJobsCanceled(true);
+            Queue::removeJobsCompleted(true);
+            Queue::removeJobsPending(true);
+
+            $this->assertRemoved($ours, ['pending', 'complete', 'failed', 'canceled']);
+            $this->assertRemoved($theirs, []);
+
+            $ours = $this->makeOneActionOfEachStatus();
+
+            Queue::removeJobsByStatus(['failed', 'canceled'], true);
+
+            $this->assertRemoved($ours, ['failed', 'canceled']);
+
+            Queue::removeJobsAll(true);
+
+            $this->assertRemoved($ours, ['pending', 'complete', 'failed', 'canceled']);
+            $this->assertRemoved($theirs, []);
+        } finally {
+            $this->deleteActions($theirs);
+        }
+    }
+
+    public function testTypeRocketOnlyRemovesJobsThatAreNoLongerRegistered()
+    {
+        $id = as_schedule_single_action(time() + 3600, Queue::HOOK_PREFIX . 'Utility\\JobQueueRetiredJob', [[]]);
+
+        Queue::removeJobsPending(true);
+
+        $this->assertFalse($this->actionExists($id));
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Action Scheduler settings from config/queue.php
