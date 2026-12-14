@@ -58,6 +58,14 @@ class Queue
                 }
 
                 if( !empty($ids) && $job->willPostpone() ) {
+                    /**
+                     * Wait before trying again. A postponed job that is due right
+                     * away gets claimed by the same queue run and is postponed again,
+                     * over and over, for as long as the other job is in-progress.
+                     */
+                    $delay = (int) apply_filters('typerocket_job_postpone_delay', MINUTE_IN_SECONDS, $job, $actionId);
+                    $time = max((int) $time, time() + max(0, $delay));
+
                     $newActionId = static::addJob($job, $time);
                     $job->postponed($newActionId);
                     $message = sprintf( __('#%d job postponed as a new action #%d. Job %s only one can be in-progress at a time.', 'typerocket-core'), $actionId, $newActionId, $jobClass);

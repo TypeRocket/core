@@ -140,4 +140,49 @@ class JobTest extends TestCase
         $this->assertTrue(1 === $num_jobs_run);
         $this->assertTrue(in_array($w, $ids) && count($ids) === 1);
     }
+
+    public function testJobWithoutOverlapIsPostponedOnceWhileAnotherIsRunning()
+    {
+        global $wpdb;
+
+        $hook = 'typerocket_job.'.JobNoOverlapTestClass::class;
+
+        Queue::cancelJobs(JobNoOverlapTestClass::class);
+        Queue::removeJobsAll();
+        Queue::registerJob(JobNoOverlapTestClass::class);
+
+        $running = JobNoOverlapTestClass::dispatch(['name' => 'jim']);
+        $waiting = JobNoOverlapTestClass::dispatch(['name' => 'kim']);
+        $now = gmdate('Y-m-d H:i:s');
+
+        $wpdb->update(
+            $wpdb->prefix . 'actionscheduler_actions',
+            ['status' => 'in-progress', 'last_attempt_gmt' => $now, 'last_attempt_local' => $now],
+            ['action_id' => $running]
+        );
+
+        if(method_exists(\ActionScheduler::store(), 'flush_caches')) {
+            \ActionScheduler::store()->flush_caches();
+        }
+
+        $num_jobs_run = Queue::run();
+
+        $pending = as_get_scheduled_actions([
+            'hook' => $hook,
+            'status' => [\ActionScheduler_Store::STATUS_PENDING],
+            'per_page' => -1,
+        ], 'ids');
+
+        $postponed = \ActionScheduler::store()->fetch_action(reset($pending));
+        $postponedTime = (int) $postponed->get_schedule()->get_date()->format('U');
+
+        Queue::cancelJobs(JobNoOverlapTestClass::class);
+        Queue::removeJobsAll();
+        \ActionScheduler::store()->delete_action($running);
+
+        $this->assertSame(1, $num_jobs_run);
+        $this->assertCount(1, $pending);
+        $this->assertNotContains($waiting, $pending);
+        $this->assertGreaterThan(time(), $postponedTime);
+    }
 }
