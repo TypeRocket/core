@@ -126,6 +126,10 @@ Things to know:
 - **Job queue tests run against the installed Action Scheduler.** Core allows `^3.9 || ^4.0`. To test the other major version, change the installed copy in the root project's `vendor/woocommerce/action-scheduler` and run the job tests again.
 - **A failed run can leave data behind.** If a later run fails on a count that is off by a few, look for leftover test posts or actions before looking for a bug.
 
+## Browser tests
+
+Pro has browser tests that compare pictures of its screens before and after a change. They need the setup above plus a fixture plugin and Playwright. See `vendor/typerocket/professional/tests/ui/README.md`.
+
 ## Testing a different PHP version
 
 Change `PHP_VERSION` in `.env`, rebuild the `php` service as shown in step 4, and run both suites. Core's CI runs the Core suite on each supported PHP version; Pro is only tested locally.

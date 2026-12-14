@@ -6,3 +6,4 @@
 /docker/
 /.env
 /.env.example
+/wordpress/wp-content/mu-plugins/tr-ui-fixture.php
