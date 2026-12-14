@@ -61,12 +61,16 @@ class Queue
 
                 if( !empty($ids) && $job->willPostpone() ) {
                     /**
-                     * Wait before trying again. A postponed job that is due right
-                     * away gets claimed by the same queue run and is postponed again,
-                     * over and over, for as long as the other job is in-progress.
+                     * A postponed job is due right away, so the same queue run can
+                     * claim it and postpone it again for as long as the other job is
+                     * in-progress. Return a number of seconds from this filter to
+                     * make postponed jobs wait before the next attempt.
                      */
-                    $delay = (int) apply_filters('typerocket_job_postpone_delay', MINUTE_IN_SECONDS, $job, $actionId);
-                    $time = max((int) $time, time() + max(0, $delay));
+                    $delay = (int) apply_filters('typerocket_job_postpone_delay', 0, $job, $actionId);
+
+                    if($delay > 0) {
+                        $time = max((int) $time, time() + $delay);
+                    }
 
                     $newActionId = static::addJob($job, $time);
                     $job->postponed($newActionId);

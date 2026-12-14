@@ -124,6 +124,27 @@ class JobQueueNoOverlapNoPostponeJob extends Job implements WithoutOverlapping
     }
 }
 
+class JobQueueNoOverlapEndsOtherJob extends Job implements WithoutOverlapping
+{
+    public static $running = null;
+
+    public function handle()
+    {
+        JobQueueRecorder::add('endsother.handle', $this->payload);
+    }
+
+    public function postponed($newActionId)
+    {
+        JobQueueRecorder::add('endsother.postponed', $newActionId);
+
+        // The other job finishes, so the next attempt can run.
+        if (static::$running) {
+            \ActionScheduler::store()->delete_action(static::$running);
+            static::$running = null;
+        }
+    }
+}
+
 class JobQueueTwiceRegisteredJob extends Job
 {
     public function handle()
@@ -157,6 +178,7 @@ class JobQueueTest extends TestCase
         JobQueueOneJob::class,
         JobQueueNoOverlapJob::class,
         JobQueueNoOverlapNoPostponeJob::class,
+        JobQueueNoOverlapEndsOtherJob::class,
         JobQueueTwiceRegisteredJob::class,
         JobQueueNotAJob::class,
     ];
@@ -263,6 +285,21 @@ class JobQueueTest extends TestCase
 
         $this->assertSame(1, $updated);
         $this->flushStore();
+    }
+
+    /**
+     * Run the queue with postponed jobs set to wait before the next attempt.
+     */
+    protected function runQueueWithPostponeDelay(int $seconds): int
+    {
+        $delay = fn() => $seconds;
+        add_filter('typerocket_job_postpone_delay', $delay);
+
+        try {
+            return Queue::run();
+        } finally {
+            remove_filter('typerocket_job_postpone_delay', $delay);
+        }
     }
 
     protected function setQueueMode($mode): void
@@ -580,7 +617,7 @@ class JobQueueTest extends TestCase
         $this->assertSame(0, JobQueueRecorder::count('nooverlap.postponed'));
     }
 
-    public function testWithoutOverlappingPostponesWhileAnotherIsRunning()
+    public function testWithoutOverlappingWithADelayPostponesOnceWhileAnotherIsRunning()
     {
         $running = JobQueueNoOverlapJob::dispatch(['name' => 'jim']);
         $waiting = JobQueueNoOverlapJob::dispatch(['name' => 'kim']);
@@ -588,12 +625,13 @@ class JobQueueTest extends TestCase
 
         $before = time();
 
-        Queue::run();
+        $ran = $this->runQueueWithPostponeDelay(MINUTE_IN_SECONDS);
 
         $postponed = JobQueueRecorder::get('nooverlap.postponed');
         $pending = $this->ids(JobQueueNoOverlapJob::class, ['pending']);
 
         // The job did not run. It was put back as one new action for later.
+        $this->assertSame(1, $ran);
         $this->assertSame(0, JobQueueRecorder::count('nooverlap.handle'));
         $this->assertCount(1, $postponed);
         $this->assertEquals($pending, $postponed);
@@ -617,26 +655,43 @@ class JobQueueTest extends TestCase
         ));
     }
 
-    public function testWithoutOverlappingPostponeDelayCanBeFiltered()
+    public function testWithoutOverlappingPostponeDelayIsSetByFilter()
     {
         $running = JobQueueNoOverlapJob::dispatch(['name' => 'jim']);
         JobQueueNoOverlapJob::dispatch(['name' => 'kim']);
         $this->markRunning($running);
 
-        $delay = fn() => 600;
-        add_filter('typerocket_job_postpone_delay', $delay);
         $before = time();
 
-        try {
-            Queue::run();
-        } finally {
-            remove_filter('typerocket_job_postpone_delay', $delay);
-        }
+        $this->runQueueWithPostponeDelay(600);
 
         $postponed = JobQueueRecorder::get('nooverlap.postponed');
 
         $this->assertCount(1, $postponed);
         $this->assertGreaterThanOrEqual($before + 600, $this->scheduledTime($postponed[0]));
+    }
+
+    public function testWithoutOverlappingRetriesRightAwayByDefault()
+    {
+        $running = JobQueueNoOverlapEndsOtherJob::dispatch(['name' => 'jim']);
+        $waiting = JobQueueNoOverlapEndsOtherJob::dispatch(['name' => 'kim']);
+        $this->markRunning($running);
+        JobQueueNoOverlapEndsOtherJob::$running = $running;
+
+        $before = time();
+
+        Queue::run();
+
+        $postponed = JobQueueRecorder::get('endsother.postponed');
+
+        // Postponed once as a new action that was due at once, so the same
+        // queue run picked it up again and ran it.
+        $this->assertCount(1, $postponed);
+        $this->assertNotEquals($waiting, $postponed[0]);
+        $this->assertLessThanOrEqual($before, $this->scheduledTime($postponed[0]));
+        $this->assertSame('complete', $this->actionStatus($waiting));
+        $this->assertSame('complete', $this->actionStatus($postponed[0]));
+        $this->assertSame([['name' => 'kim']], JobQueueRecorder::get('endsother.handle'));
     }
 
     public function testWithoutOverlappingPostponedJobRunsLater()
@@ -647,7 +702,7 @@ class JobQueueTest extends TestCase
         JobQueueNoOverlapJob::dispatch(['name' => 'kim']);
         $this->markRunning($running);
 
-        Queue::run();
+        $this->runQueueWithPostponeDelay(MINUTE_IN_SECONDS);
 
         $postponed = JobQueueRecorder::get('nooverlap.postponed')[0];
 
