@@ -116,6 +116,11 @@ class Queue
      */
     public static function registerJob(string $jobClass)
     {
+        // Registering twice would hook the job twice and run it twice per action.
+        if(isset(static::$registered[$jobClass])) {
+            return;
+        }
+
         static::$registered[$jobClass] = $jobClass;
         $hook = 'typerocket_job.' . $jobClass;
 
