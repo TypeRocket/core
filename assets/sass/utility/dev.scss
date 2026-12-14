@@ -6,7 +6,6 @@
     -moz-box-sizing: border-box;
     box-sizing: border-box;
     background: #fff;
-    border: 1px solid $blue;
     border: 1px solid var(--tr-profile-color);
     color: #23282d;
     margin: 10px auto;
@@ -14,7 +13,6 @@
     code {
         background: rgba(238, 238, 238, 0.35);
         box-shadow: 0 1px 1px rgba(0, 0, 0, 0.125);
-        color: $blue;
         color: var(--tr-profile-color);
         padding: 4px;
         display: inline-block;
@@ -34,7 +32,6 @@
     -webkit-transition: all 0.5s;
 
     &:hover .nav .tr-dev-field-function {
-        color: $blue;
         color: var(--tr-profile-color);
     }
 
@@ -54,7 +51,6 @@
 
 .tr-control-section .tr-dev-field-helper:hover > i,
 .tr-repeater-group .tr-control-section .tr-dev-field-helper:hover > i {
-    color: $dark;
     color: var(--tr-profile-color);
 }
 

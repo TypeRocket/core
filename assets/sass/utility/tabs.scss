@@ -83,7 +83,6 @@
             }
 
             &:active, &:hover, &:focus {
-                border-bottom-color: #00a0d2 !important;
                 border-bottom-color: var(--tr-profile-color) !important;
                 outline: none;
                 box-shadow: none;
@@ -113,7 +112,6 @@
                     vertical-align: text-top;
                     display: inline-block;
                     margin-right: 3px;
-                    color: #00a0d2;
                     color: var(--tr-profile-color);
                 }
             }
@@ -200,7 +198,6 @@
             padding: 10px 10px 10px 12px;
             box-shadow: none;
             line-height: 18px;
-            color: #00a0d2;
             color: var(--tr-profile-color);
             font-weight: bold;
             font-size: 13px;
@@ -244,15 +241,14 @@
 
         li:focus-within.active {
             .tab-text {
-                color: var(--tr-profile-color, #00a0d2);
+                color: var(--tr-profile-color, #3858e9);
             }
         }
 
         li:hover, li:active, li:focus-within,
         .active {
             padding: 0;
-            border-left: 3px solid #00a0d2;
-            border-left: 3px solid var(--tr-profile-color, #00a0d2);
+            border-left: 3px solid var(--tr-profile-color, #3858e9);
             transition: all 0.2s;
 
             &:first-child {
@@ -268,7 +264,7 @@
                 color: #32373c;
 
                 > .tab-icon {
-                    color: var(--tr-profile-color, #00a0d2);
+                    color: var(--tr-profile-color, #3858e9);
                 }
             }
         }

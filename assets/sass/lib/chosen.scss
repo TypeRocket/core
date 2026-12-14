@@ -167,7 +167,7 @@ $chosen-border-radius: 3px;
       cursor: default;
     }
     &.highlighted {
-      background-color: $wp_button_hover;
+      background-color: var(--tr-profile-color);
       color: #fff;
     }
     &.no-results {
@@ -237,10 +237,10 @@ $chosen-border-radius: 3px;
       position: relative;
       margin: 3px 5px 3px 0;
       padding: 3px 20px 3px 5px;
-      border: 1px solid $wp_button_hover;
+      border: 1px solid var(--tr-profile-color);
       max-width: 100%;
       border-radius: $chosen-border-radius;
-      color: $wp_button_hover;
+      color: var(--tr-profile-color);
       background: #f3f5f6;
       line-height: 13px;
       cursor: default;
@@ -295,8 +295,8 @@ $chosen-border-radius: 3px;
 /* @group Active  */
 .chosen-container-active{
   .chosen-single {
-    border: 1px solid $wp_button_hover;
-    box-shadow: 0 0 0 1px $wp_button_hover;
+    border: 1px solid var(--tr-profile-color);
+    box-shadow: 0 0 0 1px var(--tr-profile-color);
   }
   &.chosen-with-drop{
     .chosen-single {
@@ -306,8 +306,8 @@ $chosen-border-radius: 3px;
     }
   }
   .chosen-choices {
-    box-shadow: 0 0 0 1px $wp_button_hover;
-    border: 1px solid $wp_button_hover;
+    box-shadow: 0 0 0 1px var(--tr-profile-color);
+    border: 1px solid var(--tr-profile-color);
     li.search-field input[type="text"] {
       color: #222 !important;
     }

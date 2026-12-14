@@ -69,7 +69,6 @@
 
 .tr-search-chosen-item,
 .tr-search-result {
-    color: $wp_link;
     color: var(--tr-profile-color);
     cursor: pointer;
     font-size: 14px;
@@ -88,13 +87,11 @@
 
         b {
             font-weight: bold;
-            color: $blue;
             color: var(--tr-profile-color);
         }
     }
 
     &:hover, &:focus, &:active {
-        background: $wp_link;
         background: var(--tr-profile-color);
         color: #fff;
         outline: none;

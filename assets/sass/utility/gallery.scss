@@ -25,7 +25,6 @@
     &:focus {
         outline: none;
         border: solid 1px var(--tr-profile-color);
-        box-shadow: 0 0 4px #0073aa;
         box-shadow: 0 0 4px var(--tr-profile-color);
     }
 
@@ -67,7 +66,6 @@
     }
 
     &:hover, &:focus {
-        background: $wp_link;
-        background: var(--tr-profile-color, $wp_link);
+        background: var(--tr-profile-color);
     }
 }

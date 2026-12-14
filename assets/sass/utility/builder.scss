@@ -93,14 +93,12 @@
                 }
 
                 &.active {
-                    border-color: #5b9dd9;
                     border-color: var(--tr-profile-color);
                     box-shadow: 0 0 3px 1px #ccc;
                     outline: none;
                 }
 
                 &:focus, &:focus-within {
-                    box-shadow: 0 0 3px 1px #80b5e4;
                     box-shadow: 0 0 3px 1px var(--tr-profile-color);
                     outline: none;
                 }
@@ -170,7 +168,6 @@
                     }
 
                     &:hover, &:focus {
-                        background: $wp_button_hover;
                         background: var(--tr-profile-color);
                         outline: none;
                     }
@@ -249,7 +246,6 @@
     cursor: pointer;
 
     &:focus {
-        box-shadow: 0 0 3px 1px #80b5e4;
         box-shadow: 0 0 3px 1px var(--tr-profile-color);
         outline: none;
     }
@@ -268,7 +264,6 @@
 
     &:hover, &:focus {
         span {
-            color: $wp_button_hover;
             color: var(--tr-profile-color);
         }
     }

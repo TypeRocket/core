@@ -195,7 +195,6 @@
 
     label:focus img,
     [type=radio]:checked + span > img {
-        box-shadow: 0 0 0 3px $blue;
         box-shadow: 0 0 0 3px var(--tr-profile-color);
     }
 }
@@ -330,7 +329,6 @@ div.tr-control-label {
 }
 
 .tr-maxlength span {
-    color: $blue;
     color: var(--tr-profile-color);
     font-weight: bold;
 }
