@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Run the TypeRocket Pro test suite inside the Docker PHP container. Pro has no
+# dev dependencies of its own installed, so it runs with Core's PHPUnit.
+#
+#   docker/bin/phpunit-pro                      # whole suite
+#   docker/bin/phpunit-pro --filter Mailgun     # matching tests only
+#
+# Requires: `docker compose up -d`, WordPress installed, Pro checked out at
+# vendor/typerocket/professional, and Composer dev dependencies installed in
+# the Core checkout:
+#   docker compose exec -w /var/www/html/vendor/typerocket/core php composer install
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+PRO=/var/www/html/vendor/typerocket/professional
+
+if [ "$#" -eq 0 ]; then
+    set -- tests
+fi
+
+exec docker compose exec \
+    -e HTTP_HOST=127.0.0.1 \
+    -w "$PRO" \
+    php php ../core/vendor/bin/phpunit \
+        --stderr \
+        --configuration phpunit.xml \
+        --display-errors \
+        --display-warnings \
+        --display-deprecations \
+        --fail-on-empty-test-suite \
+        "$@"

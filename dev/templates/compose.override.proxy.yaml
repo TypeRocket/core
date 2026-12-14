@@ -1,0 +1,21 @@
+# Optional example. Copy to compose.override.yaml in the project root to put the
+# stack behind a Traefik reverse proxy instead of a host port. Change the host
+# name, the router name, and the network to match your own proxy. Without an
+# override the site is served on http://localhost:8080.
+services:
+  web:
+    ports: !override []
+    networks:
+      - default
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.typerocket.rule=Host(`typerocket.test`)
+      - traefik.http.routers.typerocket.entrypoints=websecure
+      - traefik.http.routers.typerocket.tls=true
+      - traefik.http.services.typerocket.loadbalancer.server.port=80
+
+networks:
+  proxy:
+    external: true
