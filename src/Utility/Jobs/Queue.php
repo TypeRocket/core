@@ -7,6 +7,7 @@ use TypeRocket\Utility\Jobs\Interfaces\AllowOneInSchedule;
 use TypeRocket\Utility\Jobs\Interfaces\WithoutOverlapping;
 use TypeRocket\Core\Config;
 use TypeRocket\Core\Resolver;
+use TypeRocket\Utility\Data;
 use \ActionScheduler;
 use \ActionScheduler_Store;
 
@@ -29,7 +30,7 @@ class Queue
      */
     protected static function runJobFromActionScheduler($hookName, $jobClass, $data, $actionId, \ActionScheduler_Action $action, $context)
     {
-        $data = tr_is_json($data) ? json_decode($data, true) : $data;
+        $data = Data::isJson($data) ? json_decode($data, true) : $data;
         $job = null;
 
         try {
