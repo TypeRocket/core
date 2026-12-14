@@ -128,7 +128,12 @@ Things to know:
 
 ## Browser tests
 
-Pro has browser tests that compare pictures of its screens before and after a change. They need the setup above plus a fixture plugin and Playwright. See `vendor/typerocket/professional/tests/ui/README.md`.
+Core and Pro have browser tests that compare pictures of their screens before and after a change, once per admin colour scheme. Run them before and after any change to the Sass or to field markup. They need the setup above plus a fixture plugin and Playwright:
+
+- Core: `tests/ui/README.md` (form fields, the searchable select, items, search, repeater, tabs)
+- Pro: `vendor/typerocket/professional/tests/ui/README.md` (the Editor field and the Dev Tools toolbar)
+
+Baselines are made on each machine and are not committed.
 
 ## Testing a different PHP version
 

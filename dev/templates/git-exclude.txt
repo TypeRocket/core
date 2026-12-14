@@ -7,3 +7,4 @@
 /.env
 /.env.example
 /wordpress/wp-content/mu-plugins/tr-ui-fixture.php
+/wordpress/wp-content/mu-plugins/tr-core-ui-fixture.php
