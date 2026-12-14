@@ -150,6 +150,11 @@ class ModelField
     /**
      * Get users field
      *
+     * With no $item_id the user is worked out from the page: the $user_id
+     * global when it is set, then the author of the global $post, then the
+     * signed-in user. The globals are trusted as they are, so pass $item_id
+     * when the field must come from one particular user.
+     *
      * @param string|array $name use dot notation
      * @param null|int|WPUser $item_id
      *

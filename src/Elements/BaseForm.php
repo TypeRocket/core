@@ -117,9 +117,34 @@ class BaseForm implements \Stringable
     /**
      * Auto config form if no Model is set.
      *
-     * These global vars can impact the results of auto
-     * config of the form: $post, $comment, $user_id,
-     * $taxonomy, $tag_ID, and $screen
+     * A form made without a resource or model, like tr_form(), works out
+     * what it is editing from the WordPress globals for the current screen.
+     * This is what lets one tr_form() call work inside a meta box, on a term
+     * screen, on a user profile, or on an options page. They are checked in
+     * this order and the first match wins:
+     *
+     *  1. $post     - the post's model (when $taxonomy and $screen are empty)
+     *  2. $comment  - the Comment model
+     *  3. $user_id  - the User model
+     *  4. $taxonomy or $tag_ID - the term's model
+     *  5. none of the above - the Option model
+     *
+     * The globals are trusted as they are. If other code sets one of them on
+     * a screen where it does not belong, the form binds to the wrong model
+     * and its fields show up empty, because the values are read from the
+     * wrong place. A common case is a plugin leaving $user_id set on an
+     * options page, which makes the form read user meta instead of options.
+     *
+     * This is kept as it is because themes and plugins set these globals on
+     * purpose to choose what a form edits, for example $user_id in a
+     * front-end template.
+     *
+     * When a form must always use one model, say so and the globals are not
+     * looked at:
+     *
+     *     tr_form(\App\Models\Option::class, 'update');
+     *     tr_form('option');
+     *     tr_form()->setModel(\App\Models\Option::class);
      *
      * @param mixed|null $model
      * @param null|string $action
