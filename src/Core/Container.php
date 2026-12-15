@@ -16,7 +16,7 @@ class Container
      */
     public static function resolve($class_name, $forceAliasLookup = false) {
 
-        if($class_name[0] === '\\') {
+        if(($class_name[0] ?? null) === '\\') {
             $class_name = substr($class_name, 1);
         }
 
@@ -65,7 +65,7 @@ class Container
      */
     public static function register($class_name, $callback, $singleton = false, $alias = null)
     {
-        if($class_name[0] === '\\') {
+        if(($class_name[0] ?? null) === '\\') {
             $class_name = substr($class_name, 1);
         }
 
