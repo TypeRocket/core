@@ -642,12 +642,18 @@ class Model implements Formable, JsonSerializable, \Stringable
                 continue;
             }
 
-            $compiled[$field] = array_filter( array_merge([
+            $options = array_merge([
                 'sanitize_callback' => $this->format[$field] ?? null,
                 'object_subtype' => $this->getRestMetaSubtype(),
                 'single' => true,
                 'show_in_rest' => true
-            ], $args) );
+            ], $args);
+
+            $compiled[$field] = array_filter(
+                $options,
+                static fn($value, $key) => $value || ($key === 'default' && $value !== null),
+                ARRAY_FILTER_USE_BOTH
+            );
         }
 
         return $compiled;
