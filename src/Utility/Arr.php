@@ -76,7 +76,7 @@ class Arr
             $item_value = $cb($item, $columns);
 
             if($index) {
-                $index_key = Data::walk($index, $item);
+                $index_key = Data::walk($index, $item) ?? '';
 
                 if(array_key_exists($index_key, $list)) {
                     throw new \Exception('Array key must be unique for Arr::pluck with index.');
@@ -120,11 +120,13 @@ class Arr
         $indexed_list = [];
 
         foreach ($array as $item) {
-            if(!is_array($item) || ($unique && array_key_exists($item[$index], $indexed_list))) {
+            $key = is_array($item) ? ($item[$index] ?? '') : '';
+
+            if(!is_array($item) || ($unique && array_key_exists($key, $indexed_list))) {
                 throw new \Exception('Array list required and array key must be unique for Arr::indexBy.');
             }
 
-            $indexed_list[$item[$index]] = $item;
+            $indexed_list[$key] = $item;
         }
 
         return $indexed_list;
@@ -236,8 +238,8 @@ class Arr
         $search = is_array($needle) ? $needle : explode('.', $needle);
 
         foreach ($search as $index) {
-            if(is_array($array) && array_key_exists($index, $array)) {
-                $array = $array[$index];
+            if(is_array($array) && array_key_exists($index ?? '', $array)) {
+                $array = $array[$index ?? ''];
             }
             else {
                 return $default;
@@ -265,8 +267,8 @@ class Arr
             $search = is_array($n) ? $n : explode('.', (string) $n);
 
             foreach ($search as $index) {
-                if(is_array($array) && array_key_exists($index, $array)) {
-                    $array = $array[$index];
+                if(is_array($array) && array_key_exists($index ?? '', $array)) {
+                    $array = $array[$index ?? ''];
                 }
                 elseif($array instanceof \ArrayAccess && $array->offsetExists($index)) {
                     $array = $array[$index];
@@ -460,7 +462,7 @@ class Arr
             return $array->offsetExists($key);
         }
 
-        return array_key_exists($key, $array);
+        return array_key_exists($key ?? '', $array);
     }
 
     /**

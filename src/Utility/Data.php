@@ -137,6 +137,10 @@ class Data
         $traverse = is_array($dots) ? $dots : explode('.', $dots);
         foreach ($traverse as $i => $step) {
             unset($traverse[$i]);
+
+            if(is_array($array)) {
+                $step ??= '';
+            }
             if($step === '*' && is_array($array)) {
                 return array_map(function($item) use ($traverse, $default) {
                     return static::walk($traverse, $item, $default);
@@ -186,7 +190,7 @@ class Data
             }
 
             if($index) {
-                $return[$dot] = $search;
+                $return[$dot ?? ''] = $search;
             } else {
                 $return = $search;
             }
