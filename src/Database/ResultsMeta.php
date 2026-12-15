@@ -30,16 +30,17 @@ class ResultsMeta extends Results
         $data = $this->getArrayCopy();
 
         foreach ($data as $meta) {
+            $key = $meta->meta_key ?? '';
 
             if($this->cache_key && $this->cache_column) {
                 $cache_id = $meta->{$this->cache_column};
                 if($cache = wp_cache_get($cache_id, $this->cache_key)) {
-                    $cache[$meta->meta_key][0] = $meta->meta_value;
+                    $cache[$key][0] = $meta->meta_value;
                     wp_cache_set($cache_id, $cache, $this->cache_key);
                 }
             }
 
-            $this->storedValues[$meta->meta_key] = maybe_unserialize($meta->meta_value);
+            $this->storedValues[$key] = maybe_unserialize($meta->meta_value);
         }
 
         return $this->storedValues;
@@ -62,6 +63,7 @@ class ResultsMeta extends Results
     public function getProperty($key)
     {
         $this->initKeyStore();
+        $key ??= '';
 
         if (array_key_exists($key, $this->storedValues)) {
             return $this->storedValues[$key];
