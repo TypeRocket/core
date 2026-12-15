@@ -59,6 +59,10 @@ class DownloadWordPress extends Command
                 break;
         }
 
+        if(!method_exists(\ZipArchive::class, 'open')) {
+            throw new \RuntimeException('Downloading WordPress requires the PHP ZIP extension (ext-zip).');
+        }
+
         $this->downloadWordPress();
         $this->unArchiveWordPress();
         $this->cleanWordPress();
@@ -102,29 +106,32 @@ class DownloadWordPress extends Command
     protected function unArchiveWordPress() {
         $zip = new \ZipArchive;
 
-        if ( $zip->open( $this->archiveWP ) ) {
-            $this->success('Extracting WordPress');
+        $result = $zip->open($this->archiveWP);
 
-            $location = $this->path . '/wp-unzip';
+        if($result !== true) {
+            throw new \RuntimeException('Error opening WordPress archive (ZIP error ' . $result . ').');
+        }
 
-            if( ! file_exists( $location ) ) {
-                mkdir($location, File::DIR_PERMISSIONS, true);
-            }
+        $this->success('Extracting WordPress');
+        $location = $this->path . '/wp-unzip';
 
-            $zip->extractTo( $location );
-            $zip->close();
+        if(!file_exists($location)) {
+            mkdir($location, File::DIR_PERMISSIONS, true);
+        }
 
-            $this->success('Moving files to ' . $this->path);
-            $download = new File($location . '/wordpress');
-            $download->copyTo($this->path, false, true, $this->ignoreInDownload(), $this->getOption('verbose'));
+        $extracted = $zip->extractTo($location);
+        $zip->close();
 
-            if(is_dir($location)) {
-                rmdir($location);
-            }
+        if(!$extracted) {
+            throw new \RuntimeException('Error extracting WordPress archive to ' . $location);
+        }
 
-        } else {
-            $this->error('Error opening archive file');
-            die();
+        $this->success('Moving files to ' . $this->path);
+        $download = new File($location . '/wordpress');
+        $download->copyTo($this->path, false, true, $this->ignoreInDownload(), $this->getOption('verbose'));
+
+        if(is_dir($location)) {
+            rmdir($location);
         }
 
         // Cleanup zip file
