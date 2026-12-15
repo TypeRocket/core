@@ -108,6 +108,6 @@ jobs:
 
       - name: Run tests
         working-directory: vendor/typerocket/core
-        run: php vendor/bin/phpunit --configuration phpunit.xml --debug --display-errors --display-warnings --display-deprecations --fail-on-empty-test-suite tests
+        run: php vendor/bin/phpunit --configuration phpunit.xml --display-errors --display-warnings --display-deprecations --fail-on-empty-test-suite tests
         env:
           HTTP_HOST: 127.0.0.1

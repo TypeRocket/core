@@ -67,6 +67,7 @@ namespace TypeRocket\Services
 
 namespace
 {
+    use TypeRocket\Core\Config;
     use TypeRocket\Services\MailerService;
 
     function typerocket_mail_service_override_wp_mail($return, $args): mixed
@@ -91,7 +92,8 @@ namespace
         return $mailer?->send($args['to'], $args['subject'], $args['message'], $args['headers'], $args['attachments']);
     }
 
-    if(\TypeRocket\Core\Config::get('mail.default')) {
+    // Existing mail configs enabled the override by setting a default driver.
+    if(Config::get('mail.default') && Config::get('mail.override_wp_mail', true)) {
         add_filter('pre_wp_mail', 'typerocket_mail_service_override_wp_mail', 0, 2);
     }
 }

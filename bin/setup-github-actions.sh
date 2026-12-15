@@ -11,6 +11,19 @@ DB_HOST="${DB_HOST:-127.0.0.1}"
 
 cd "$ROOT_PATH"
 
+# Seed the Core WordPress driver when CI installs an older starter.
+if [ ! -f config/mail.php ]; then
+    cat > config/mail.php <<'PHP'
+<?php
+return [
+    'default' => 'wp',
+    'drivers' => [
+        'wp' => ['driver' => \TypeRocket\Services\WordPressMailDriver::class],
+    ],
+];
+PHP
+fi
+
 if [ ! -f wp-cli.phar ]; then
     curl -fsSL -o wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
 fi
