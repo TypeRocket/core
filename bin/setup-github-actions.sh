@@ -22,8 +22,6 @@ php galaxy root:install "$DB_NAME" "$DB_USER" "$DB_PASSWORD"
 sed -i "s/define( 'DB_HOST', '.*' );/define( 'DB_HOST', '$DB_HOST' );/" wp-config.php
 grep "DB_HOST" wp-config.php
 
-php galaxy config:seed
-
 if ! grep -q "TYPEROCKET_ALT_DATABASE_DATABASE" wp-config.php; then
     sed -i "/\/\* That's all, stop editing! Happy publishing\. \*\//i\\
 define( 'TYPEROCKET_ALT_DATABASE_USER', '$DB_USER' );\\

@@ -83,8 +83,12 @@ jobs:
           DB_HOST: 127.0.0.1
           ALT_DB_NAME: tr_v51_alt
 
-      - name: Verify WordPress database
-        run: ./wp-cli.phar db check --allow-root --path=wordpress
+      - name: Install and verify WordPress
+        run: |
+          ./wp-cli.phar core install --allow-root --path=wordpress --url=http://127.0.0.1 \
+            --title="TypeRocket Tests" --admin_user=tr-ci --admin_email=tests@example.test --skip-email --quiet
+          ./wp-cli.phar core is-installed --allow-root --path=wordpress
+          ./wp-cli.phar db check --allow-root --path=wordpress
         env:
           HTTP_HOST: 127.0.0.1
 
