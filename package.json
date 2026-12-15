@@ -3,18 +3,19 @@
   "scripts": {
     "dev": "npm run development",
     "development": "vite build --mode development",
-    "watch": "npm run development -- --watch",
-    "watch-poll": "npm run watch",
+    "watch": "vite build --mode development --watch",
+    "watch-poll": "vite build --mode development --watch",
     "hot": "vite --host 0.0.0.0",
     "prod": "npm run production",
     "production": "vite build --mode production"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^5.1.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
     "lodash": "^4.17.13",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "sass": "^1.97.1",
-    "vite": "^7.3.0"
+    "vite": "8.4.4"
   }
 }

@@ -1,13 +1,13 @@
-import { createHash } from 'node:crypto';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { transformSync } from 'esbuild';
 import { compile } from 'sass';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { writeMixManifest } from './lib/js/typerocket.vite.mjs';
 
 const publicPath = 'assets/dist';
-const manifestPath = resolve(publicPath, 'mix-manifest.json');
 const versionedFiles = [
     '/js/builder.ext.js',
     '/js/core.js',
@@ -15,22 +15,33 @@ const versionedFiles = [
     '/js/global.js',
 ];
 
+const entries = {
+    client: 'assets/js/core.js',
+    builder: 'assets/js/builder.ext.jsx',
+    global: 'assets/js/global.js',
+};
+
 function mixManifest({ minifyCss }) {
+    const written = new Set();
+
     return {
         name: 'mix-manifest',
+        apply: 'build',
         buildStart() {
-            this.addWatchFile(resolve('assets/sass/core.scss'));
-
-            let css = compile('assets/sass/core.scss', {
-                style: 'expanded',
-            }).css;
-
-            if (minifyCss) {
-                css = transformSync(css, {
-                    loader: 'css',
-                    minify: true,
-                }).code;
+            if (this.environment.name !== 'client') {
+                return;
             }
+
+            const stylesheet = compile('assets/sass/core.scss', { style: 'expanded' });
+            for (const url of stylesheet.loadedUrls) {
+                if (url.protocol === 'file:') {
+                    this.addWatchFile(fileURLToPath(url));
+                }
+            }
+
+            const css = minifyCss
+                ? transformSync(stylesheet.css, { loader: 'css', minify: true }).code
+                : stylesheet.css;
 
             this.emitFile({
                 type: 'asset',
@@ -38,26 +49,17 @@ function mixManifest({ minifyCss }) {
                 source: css,
             });
         },
-        generateBundle(_, bundle) {
-            delete bundle['js/core-css.js'];
-        },
-        closeBundle() {
+        writeBundle(_, bundle) {
             rmSync(resolve(publicPath, 'js/core-css.js'), { force: true });
             rmSync(resolve(publicPath, 'assets/core-css.css'), { force: true });
 
-            const manifest = versionedFiles.reduce((files, file) => {
-                const outputFile = resolve(publicPath, file.slice(1));
-                const hash = createHash('md5')
-                    .update(readFileSync(outputFile))
-                    .digest('hex')
-                    .slice(0, 20);
+            for (const file of Object.keys(bundle)) {
+                written.add(`/${file}`);
+            }
 
-                files[file] = `${file}?id=${hash}`;
-
-                return files;
-            }, {});
-
-            writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 4)}\n`);
+            if (versionedFiles.every(file => written.has(file))) {
+                writeMixManifest({ publicPath, files: versionedFiles, hashLength: 20 });
+            }
         },
     };
 }
@@ -71,29 +73,43 @@ export default defineConfig(({ mode }) => ({
             minifyCss: mode === 'production',
         }),
     ],
+    builder: {
+        sharedConfigBuild: true,
+        async buildApp(builder) {
+            // WordPress enqueues each JavaScript entry as a classic script.
+            for (const name of Object.keys(entries)) {
+                await builder.build(builder.environments[name]);
+            }
+        },
+    },
+    environments: Object.fromEntries(Object.entries(entries).map(([name, entry]) => [
+        name,
+        {
+            consumer: 'client',
+            build: {
+                rolldownOptions: {
+                    input: resolve(entry),
+                    output: {
+                        format: 'iife',
+                        codeSplitting: false,
+                    },
+                },
+            },
+        },
+    ])),
     build: {
         outDir: publicPath,
         emptyOutDir: false,
         manifest: false,
         minify: mode === 'production',
         cssMinify: false,
-        cssCodeSplit: true,
-        rollupOptions: {
-            input: {
-                core: resolve('assets/js/core.js'),
-                'builder.ext': resolve('assets/js/builder.ext.jsx'),
-                global: resolve('assets/js/global.js'),
-            },
+        watch: process.env.npm_lifecycle_event === 'watch-poll'
+            ? { chokidar: { usePolling: true } }
+            : null,
+        rolldownOptions: {
             output: {
                 entryFileNames: 'js/[name].js',
-                chunkFileNames: 'js/[name].js',
-                assetFileNames: (assetInfo) => {
-                    if (assetInfo.name === 'core.css' || assetInfo.name === 'core-css.css') {
-                        return 'css/core.css';
-                    }
-
-                    return 'assets/[name][extname]';
-                },
+                assetFileNames: 'assets/[name][extname]',
             },
         },
     },
@@ -101,7 +117,6 @@ export default defineConfig(({ mode }) => ({
         preprocessorOptions: {
             scss: {
                 style: 'expanded',
-                outputStyle: 'expanded',
             },
         },
     },
