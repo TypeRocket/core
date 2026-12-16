@@ -7,6 +7,7 @@ import './tooling/typerocket.js';
 import './tooling/dev.js';
 import './tooling/http.js';
 import './tooling/items.js';
+import './tooling/data-grid.js';
 import './tooling/search.js';
 import './tooling/links.js';
 import './tooling/matrix.js';

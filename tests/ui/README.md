@@ -21,17 +21,20 @@ This folder is not part of the Composer package (`/tests` is `export-ignore`). P
 | Tabs | left and top layouts, hover, switching tabs |
 | Colours | computed colour of each accent element and the CSS variables behind them |
 
+`specs/data-grid.spec.js` captures the initial standalone and repeater grids in each colour scheme and tests spreadsheet paste, editing, and saving. It also checks cloning a repeater grid when TypeRocket Pro provides the clone control.
+
 Every test also fails on a JavaScript error.
 
 ## Setup
 
 You need the local environment from `dev/README.md` running first.
 
-1. Copy the fixture plugin into the test site. It adds the **TR Core UI Fixture** admin page the tests open. Do not commit the copy.
+1. Copy the fixture plugins into the test site. Keep the copies local.
 
    ```bash
    mkdir -p wordpress/wp-content/mu-plugins
    cp vendor/typerocket/core/tests/ui/fixtures/tr-core-ui-fixture.php wordpress/wp-content/mu-plugins/
+   cp vendor/typerocket/core/tests/ui/fixtures/tr-data-grid-ui-fixture.php wordpress/wp-content/mu-plugins/
    ```
 
 2. Install Playwright (Node 20 or newer):
@@ -50,7 +53,7 @@ From `vendor/typerocket/core/tests/ui`:
 TR_UI_BASE_URL=http://localhost:8080 npx playwright test
 ```
 
-The run makes one admin user per colour scheme (`tr_ui_<scheme>`), signs each in, and deletes them when it ends. It uses WP-CLI through Docker to do that.
+The run makes one admin user per colour scheme (`tr_ui_<scheme>`), signs each in, and deletes the users and their drafts when it ends. It uses WP-CLI through Docker to do that.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -66,6 +69,10 @@ After a failed run, open the report to see expected, actual, and difference pict
 ```bash
 npx playwright show-report
 ```
+
+## Data grid preview
+
+Open [a new fixture draft](http://localhost:8080/wp-admin/post-new.php?post_type=tr_ui_data_grid&tr_dev_tools=off) as a local WordPress admin. The draft starts with a standalone grid and a repeater with two grids. Save the draft to try the normal post editing flow.
 
 ## Baselines
 
