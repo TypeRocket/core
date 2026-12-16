@@ -247,6 +247,7 @@ class DataGrid extends Field
         $removeColumn = __('Remove column', 'typerocket-domain');
         $insertAbove = __('Insert row above', 'typerocket-domain');
         $insertBelow = __('Insert row below', 'typerocket-domain');
+        $duplicate = __('Duplicate', 'typerocket-domain');
         $rtl = is_rtl();
         $headings = Html::tr(['class' => 'tr-data-grid-coordinates']);
         $headings->nest(Html::th(['class' => 'tr-data-grid-row-action-heading', 'scope' => 'col'],
@@ -267,6 +268,7 @@ class DataGrid extends Field
                 $this->menuSection([
                     $this->action('insert-column-before', $rtl ? $insertRight : $insertLeft, $locked || $pinned || !$allowAddColumns, 'plus-alt2'),
                     $this->action('insert-column-after', $rtl ? $insertLeft : $insertRight, $locked || !$allowAddColumns, 'plus-alt2'),
+                    $this->action('duplicate-column', $duplicate, $locked || $pinned || !$allowAddColumns, 'admin-page'),
                 ]),
                 $this->columnTypeControl(
                     $typed && !$disabled ? $name . '[column_types][]' : null,
@@ -307,6 +309,7 @@ class DataGrid extends Field
                     $this->menuSection([
                         $this->action('insert-row-before', $insertAbove, $locked || $pinned || !$allowAddRows, 'plus-alt2'),
                         $this->action('insert-row-after', $insertBelow, $locked || !$allowAddRows, 'plus-alt2'),
+                        $this->action('duplicate-row', $duplicate, $locked || $pinned || !$allowAddRows || ($headerColumnReadOnly && $lastColumn === 0), 'admin-page'),
                     ]),
                     $this->menuSection([
                         $this->action('remove-row', $removeRow, $locked || !$canRemove, 'no-alt'),

@@ -594,6 +594,8 @@ for (const scheme of env.schemes) {
         await page.keyboard.press('Tab');
         await page.keyboard.press('Tab');
         await page.keyboard.press('Tab');
+        await expect(columnMenu.getByRole('button', { name: 'Duplicate', exact: true })).toBeFocused();
+        await page.keyboard.press('Tab');
         const type = columnMenu.getByRole('combobox', { name: 'Column type' });
         await expect(type).toBeFocused();
         await page.keyboard.press('n');
@@ -791,6 +793,125 @@ if (env.schemes.includes('modern')) {
       await expect(display).toHaveText(expected);
       await expect(input).toHaveValue(amount);
     }
+
+    test('duplicates live rows and columns beside the source and preserves edits through history and save', async ({ page }) => {
+      const errors = watchForErrors(page);
+      await serveCssOverrides(page);
+      await page.goto(TYPED_GRID_FIXTURE);
+
+      const grid = page.locator('#tr-grid-typed-standalone .tr-data-grid');
+      const undo = historyAction(grid, 'undo');
+      const redo = historyAction(grid, 'redo');
+      const originalHeadings = ['Item', 'Unit rate', 'Price'];
+      const first = ['Pencils', '12.40', '1.10'];
+      const second = ['Folders', '8.10', '2.50'];
+      await headings(grid).nth(1).fill('Unit rate');
+      await setColumnType(grid, 1, 'money:GBP');
+      await pasteGrid(cells(rows(grid).first()).first(), [first.join('\t'), second.join('\t')].join('\n'));
+
+      const sourceRow = rows(grid).first();
+      await toggle(sourceRow).press('Enter');
+      const duplicateRowButton = menu(sourceRow).getByRole('button', { name: 'Duplicate', exact: true });
+      await expect(duplicateRowButton.locator('.dashicons-admin-page')).toBeVisible();
+      await duplicateRowButton.press('Enter');
+      const rowCopy = rows(grid).nth(1);
+      await expect(rowCopy).toHaveClass(/\btr-data-grid-result-row\b/);
+      await expectGrid(grid, originalHeadings, [first, first, second]);
+
+      await cells(rowCopy).first().fill('Fresh pencils');
+      const editedRow = ['Fresh pencils', '12.40', '1.10'];
+      await undo.click();
+      await expectGrid(grid, originalHeadings, [first, second]);
+      await redo.click();
+      await expectGrid(grid, originalHeadings, [first, editedRow, second]);
+
+      const sourceColumn = columns(grid).nth(1);
+      await toggle(sourceColumn).click();
+      await menu(sourceColumn).getByRole('button', { name: 'Duplicate', exact: true }).click();
+      await expectColumnHighlight(grid, 2);
+      const copiedHeadings = ['Item', 'Unit rate', 'Unit rate', 'Price'];
+      await expectGrid(grid, copiedHeadings, [
+        ['Pencils', '12.40', '12.40', '1.10'],
+        ['Fresh pencils', '12.40', '12.40', '1.10'],
+        ['Folders', '8.10', '8.10', '2.50'],
+      ]);
+      await expect(columnType(grid, 2)).toHaveValue('money:GBP');
+
+      await setColumnType(grid, 2, 'money:EUR');
+      await cells(rows(grid).nth(1)).nth(2).fill('14.50');
+      const editedGrid = [
+        ['Pencils', '12.40', '12.40', '1.10'],
+        ['Fresh pencils', '12.40', '14.50', '1.10'],
+        ['Folders', '8.10', '8.10', '2.50'],
+      ];
+      await undo.click();
+      await expectGrid(grid, originalHeadings, [first, editedRow, second]);
+      await redo.click();
+      await expectGrid(grid, copiedHeadings, editedGrid);
+      await expect(columnType(grid, 1)).toHaveValue('money:GBP');
+      await expect(columnType(grid, 2)).toHaveValue('money:EUR');
+
+      await action(grid, 'add-column').click();
+      const dialog = historyDialog(page);
+      await historyOpen(grid).click();
+      const points = historyEntries(dialog);
+      await expect(points).toHaveCount(5);
+      const rowDuplicatePoint = points.nth(2);
+      await expect(rowDuplicatePoint.locator('.dashicons-admin-page')).toBeVisible();
+      await expect(points.nth(3).locator('.dashicons-admin-page')).toBeVisible();
+      await historyRestore(rowDuplicatePoint).click();
+      await historyConfirmation(rowDuplicatePoint).getByRole('button', { name: 'Confirm' }).click();
+      await expect(dialog).toBeHidden();
+      await expectGrid(grid, originalHeadings, [first, editedRow, second]);
+
+      await historyOpen(grid).click();
+      const blankColumnPoint = points.last();
+      await historyRestore(blankColumnPoint).click();
+      await historyConfirmation(blankColumnPoint).getByRole('button', { name: 'Confirm' }).click();
+      await expect(dialog).toBeHidden();
+      await expectGrid(grid, [...copiedHeadings, ''], editedGrid.map((row) => [...row, '']));
+      await expect(columnType(grid, 2)).toHaveValue('money:EUR');
+      await undo.click();
+
+      await saveDraftAndReload(page, 'Duplicated Data Grid rows and columns');
+      await expectGrid(grid, copiedHeadings, editedGrid);
+      await expect(columnType(grid, 1)).toHaveValue('money:GBP');
+      await expect(columnType(grid, 2)).toHaveValue('money:EUR');
+      expect(errors, 'JavaScript errors on the page').toEqual([]);
+    });
+
+    test('limits duplication to editable cells and permitted rows and columns', async ({ page }) => {
+      const errors = watchForErrors(page);
+      await serveCssOverrides(page);
+      await page.goto(TYPED_GRID_FIXTURE);
+
+      const lockedHeader = page.locator('#tr-grid-locked-header .tr-data-grid');
+      const noNewRows = page.locator('#tr-grid-no-row-additions .tr-data-grid');
+      const structureLocked = page.locator('#tr-grid-golf-scorecard .tr-data-grid');
+      await expect(action(allRows(lockedHeader).first(), 'duplicate-row')).toBeDisabled();
+      await expect(action(columns(lockedHeader).last(), 'duplicate-column')).toBeDisabled();
+      await expect(action(rows(noNewRows).first(), 'duplicate-row')).toBeDisabled();
+      await expect(action(rows(structureLocked).first(), 'duplicate-row')).toBeDisabled();
+      await expect(action(columns(structureLocked).last(), 'duplicate-column')).toBeDisabled();
+
+      const readonlyColumn = page.locator('#tr-grid-readonly-column .tr-data-grid');
+      await expect(action(columns(readonlyColumn).first(), 'duplicate-column')).toBeDisabled();
+      await chooseAction(rows(readonlyColumn).last(), 'duplicate-row');
+      await expect(rows(readonlyColumn)).toHaveCount(3);
+      const rowCopy = cells(rows(readonlyColumn).last());
+      await expectStaticCell(cells(rows(readonlyColumn).nth(1)).first(), 'South');
+      await expectStaticCell(rowCopy.first(), '');
+      await expect(rowCopy.last()).toHaveValue('Ready for delivery');
+
+      const readonlyHeaders = page.locator('#tr-grid-readonly-headers .tr-data-grid');
+      await chooseAction(columns(readonlyHeaders).last(), 'duplicate-column');
+      await expectStaticCell(headings(readonlyHeaders).nth(1), 'Review notes');
+      await expectStaticCell(headings(readonlyHeaders).nth(2), '');
+      await expectGrid(readonlyHeaders, ['Phase', 'Review notes', ''], [
+        ['Planning', 'Review pending', 'Review pending'],
+      ]);
+      expect(errors, 'JavaScript errors on the page').toEqual([]);
+    });
 
     test('lock and addition options apply to headers, keyboard actions and paste', async ({ page }) => {
       const errors = watchForErrors(page);

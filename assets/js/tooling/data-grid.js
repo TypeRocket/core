@@ -14,7 +14,7 @@ const moneyFormatters = new Map();
 const controlIds = new WeakMap();
 const resultTimers = new WeakMap();
 const gridHistories = new WeakMap();
-const historyIcons = { add: 'plus-alt2', remove: 'no-alt' };
+const historyIcons = { add: 'plus-alt2', duplicate: 'admin-page', remove: 'no-alt' };
 const pendingErrorSummaries = new WeakSet();
 let nextControlId = 0;
 
@@ -318,6 +318,7 @@ function refreshGrid(grid) {
             'column-right': pinned || (rtl ? atAxisStart : atAxisEnd),
             'insert-column-before': pinned || !allowAdd.columns,
             'insert-column-after': !allowAdd.columns,
+            'duplicate-column': pinned || !allowAdd.columns,
             'remove-column': pinned || !allowRemove.columns || columns.length === 1,
         });
     });
@@ -367,6 +368,7 @@ function refreshGrid(grid) {
             'row-down': pinned || rowIndex === rows.length - 1,
             'insert-row-before': pinned || !allowAdd.rows,
             'insert-row-after': !allowAdd.rows,
+            'duplicate-row': pinned || !allowAdd.rows || firstMovable.columns === columns.length,
             'remove-row': pinned || !allowRemove.rows || rows.length <= 2,
         });
     });
@@ -622,15 +624,18 @@ function jumpUndoBlocker(elements, entries) {
                 rows.forEach((row, rowIndex) => row.splice(index, 0, occupiedCells(band[rowIndex + 1])[0]));
             }
         } else if (isRow) {
-            const blocker = additionUndoBlocker(rows.slice(index, index + count).some((row) => row.includes(true)), false);
+            const blocker = action === 'add'
+                ? additionUndoBlocker(rows.slice(index, index + count).some((row) => row.includes(true)), false)
+                : '';
             if (blocker) {
                 return blocker;
             }
             rows.splice(index, count);
         } else {
             const end = index + count;
-            const blocker = additionUndoBlocker(rows.some((row) => row.slice(index, end).includes(true)),
-                types.slice(index, end).includes(true));
+            const blocker = action === 'add'
+                ? additionUndoBlocker(rows.some((row) => row.slice(index, end).includes(true)), types.slice(index, end).includes(true))
+                : '';
             if (blocker) {
                 return blocker;
             }
@@ -650,9 +655,10 @@ function replayGridChange(elements, change, undo, positions) {
         positions.push([axis, to]);
         return;
     }
-    if (action === 'remove') {
+    if (action === 'remove' || action === 'duplicate') {
         // Keep the live controls only while detached, including edits made after restoring a band.
-        if (undo) {
+        const restoring = action === 'remove' ? undo : !undo;
+        if (restoring) {
             restoreBand(elements, axis, index, change.band);
             change.band = null;
             positions.push([axis, index]);
@@ -807,9 +813,33 @@ function replayGridHistory(grid, button) {
     }
 }
 
-function insertItem(grid, elements, axis, index) {
+function copyBandValues(elements, axis, from, to) {
+    const target = gridBand(elements, axis, to);
+    gridBand(elements, axis, from).forEach((node, part) => {
+        const copies = target[part].querySelectorAll('.tr-data-grid-value');
+        node.querySelectorAll('.tr-data-grid-value').forEach((input, index) => {
+            // New intersections with a protected header stay blank, just like an ordinary insertion.
+            if (input.matches(editableCellSelector)) {
+                copies[index].value = input.value;
+            }
+        });
+    });
+    if (axis === 'columns') {
+        const { columns } = elements;
+        const original = columns[from].querySelector(columnTypeSelector);
+        const select = original.cloneNode(true);
+        select.value = original.value;
+        columns[to].querySelector(columnTypeSelector).replaceWith(select);
+    }
+}
+
+function insertItem(grid, elements, axis, index, source = null) {
     const { columns, rows, firstMovable, allowAdd } = elements;
     if (!allowAdd[axis] || index < firstMovable[axis]) {
+        return;
+    }
+    if (source !== null && (source < firstMovable[axis] || !elements[axis][source] ||
+        (axis === 'rows' && firstMovable.columns === columns.length))) {
         return;
     }
     let destination;
@@ -820,11 +850,21 @@ function insertItem(grid, elements, axis, index) {
         addRow(elements, index);
         destination = rows[index];
     }
+    if (source !== null) {
+        copyBandValues(elements, axis, source, index);
+    }
     refreshGrid(grid);
     const input = destination.querySelector(editableCellSelector);
     (input ?? elements[axis][index].querySelector(toggleSelector))?.focus();
-    const message = addedGridItems(axis, index);
-    recordGridChange(grid, [{ action: 'add', axis, index, count: 1 }], message);
+    let message = addedGridItems(axis, index);
+    if (source !== null) {
+        message = axis === 'columns'
+            /* translators: %1$s is the source column letter, %2$s is the duplicate's column letter. */
+            ? sprintf(__('Column %1$s duplicated to column %2$s.', 'typerocket-domain'), columnLetter(source), columnLetter(index))
+            /* translators: %1$d is the source row number, %2$d is the duplicate's row number. */
+            : sprintf(__('Row %1$d duplicated to row %2$d.', 'typerocket-domain'), source + 1, index + 1);
+    }
+    recordGridChange(grid, [{ action: source === null ? 'add' : 'duplicate', axis, index, count: 1 }], message);
     showGridResult(grid, elements, [[axis, index]], message);
 }
 
@@ -1265,6 +1305,10 @@ jQuery(function($) {
         const from = elements[axis].indexOf(item);
         if (this.hasAttribute('data-tr-grid-insert') || action.startsWith('insert-')) {
             insertItem(grid, elements, axis, action?.endsWith('-before') ? from : from + 1);
+            return;
+        }
+        if (action.startsWith('duplicate-')) {
+            insertItem(grid, elements, axis, from + 1, from);
             return;
         }
         if (action.startsWith('remove-')) {
