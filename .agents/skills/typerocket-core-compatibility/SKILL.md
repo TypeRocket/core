@@ -11,6 +11,8 @@ description: Maintain TypeRocket Core compatibility across PHP 8.4 and 8.5, Word
 2. Check what callers see when the operation succeeds, fails, or is skipped. Preserve the return, exception, notices, side effects, argument names, and filter or action priority where callers rely on them. Keep PHP compatibility edits limited to the affected behavior. Review any automated migration output before applying it.
 3. Follow the change through a fresh starter, an existing application with its original config and data, and Pro when it extends the affected path. Verify supported PHP versions for compatibility fixes.
 
+Use positional arguments when calling PHP functions and methods in Core. Application code can use named arguments, so keep existing public parameter names stable.
+
 ## Place code in the right package
 
 - Core owns framework behavior and reusable utilities. Its ordinary entry points must work in a Core-only Composer install, including when optional hooks run before Pro has loaded. Check availability at the boundary if Core has a reason to integrate with Pro.

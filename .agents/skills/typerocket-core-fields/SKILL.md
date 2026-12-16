@@ -18,6 +18,12 @@ description: Develop TypeRocket Core form fields and WordPress admin UI. Use for
 - A model receiving the full grouped field data can use `'settings.groups.?.entries.?.grid' => '?data_grid'`. Each path `?` walks present Repeater row keys and allows an empty branch. The leading `?` on the rule accepts a missing or blank value and still checks the shape of a submitted array. Check the [fixture save flow](../../../tests/ui/fixtures/tr-data-grid-ui-fixture.php) for error handling and matched paths.
 - After successful validation, save the normalized value from [`DataGridValues::normalize()`](../../../src/Utility/DataGridValues.php) at each matched path. Use the same trusted header mode and constraints for validation and normalization when supplying them. Keep the stored `columns`, `rows`, and optional `column_types` payload free of internal form transport markers. If using recursive model merging, treat the grid as a replacement value so deleted cells stay deleted.
 
+## File-backed Data Grids
+
+- `storeAsCsv()` opts a post or option field into [private CSV storage](../../../src/Services/DataGridCsvService.php). The model retains only the opaque locator for that field. Keep it bound to the site, owner, and grouped field path. A moved Repeater row keeps its locator, and a cloned row saves to a newly allocated UUID.
+- Resolve current values and revisions through the [CSV store](../../../src/Utility/DataGridCsvStore.php). Keep raw files and revision sidecars outside known public roots, and serve downloads through the [authorized WordPress handler](../../../src/Http/DataGridCsvDownload.php). Use the loaded version when publishing to detect intervening file or schema changes.
+- File-backed grids submit one compact payload per live field. Exercise classic and Ajax saves, nested Repeater clones, external edits, and permission checks. Use the starter's private `paths.storage` directory when it sits outside the document root. For plugin, MU plugin, or theme-override setups, configure a private absolute directory in the app's `fields.php`.
+
 ## Build admin controls
 
 - Reuse WordPress controls, including `button button-small`, button groups, Dashicons, and the bundled admin dialog where appropriate. Match the field's existing icon for the same action. Localize labels and name icon-only buttons for assistive technology.

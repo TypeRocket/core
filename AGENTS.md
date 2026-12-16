@@ -18,6 +18,7 @@ This guide applies to the `TypeRocket/core` source checkout. Read the [local dev
 ## Coding standards
 
 - Keep PHP 8.4 as the minimum and verify compatibility with PHP 8.5. Check the WordPress APIs and environments the change actually uses. Adopt new platform behavior where it improves compatibility or correctness.
+- Use positional arguments in Core's PHP implementations. Preserve existing public parameter names for application callers that use named arguments.
 - Treat backward compatibility as a requirement across the v6-to-v7 upgrade. Preserve public names, signatures, defaults, return values, exceptions, hooks, saved values, and asset paths. Keep necessary PHP signature adjustments narrow and check overrides and callers.
 - Make new application-wide behavior opt-in. Use a code-level fallback that preserves existing behavior when a starter config file or key is absent. Check old config keys as well as fresh installs when defaults differ.
 - Make each patch small enough to review on its own. Follow the conventions in the surrounding code, reuse existing TypeRocket and WordPress APIs, and keep unrelated cleanup out of the patch. Comment the reason for a fallback, hook-order decision, or surprising invariant when it would otherwise be easy to miss.
