@@ -263,13 +263,17 @@ class PostType extends Registrable
      *
      * @link https://developer.wordpress.org/resource/dashicons/
      *
-     * @param string $name icon name does not require prefix.
+     * @param string $name A Dashicon name with an optional prefix, or a registered SVG icon name on WordPress 7.2+.
      *
      * @return PostType $this
      */
     public function setIcon( $name )
     {
-        $this->setArgument('menu_icon', 'dashicons-' . Str::trimStart($name, 'dashicons-'));
+        $icon = function_exists('wp_is_valid_icon_name') && wp_is_valid_icon_name($name)
+            ? $name
+            : 'dashicons-' . Str::trimStart($name, 'dashicons-');
+
+        $this->setArgument('menu_icon', $icon);
 
         return $this;
     }

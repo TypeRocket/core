@@ -4,10 +4,12 @@ namespace TypeRocket\Extensions;
 use TypeRocket\Core\Config;
 use TypeRocket\Core\System;
 use TypeRocket\Elements\Dashicons;
+use TypeRocket\Elements\RegisteredIcons;
 use TypeRocket\Http\Redirect;
 use TypeRocket\Http\Request;
 use TypeRocket\Http\Response;
 use TypeRocket\Models\WPOption;
+use TypeRocket\Register\PostType;
 use TypeRocket\Template\TemplateEngine;
 use TypeRocket\Template\View;
 use TypeRocket\Utility\Helper;
@@ -245,7 +247,7 @@ class TypeRocketUI
                 }
 
                 if(isset($type['icon']) && trim((string) $type['icon'])) {
-                    $pt->setIcon(Sanitize::dash($type['icon']));
+                    $this->applyPostTypeIcon($pt, trim((string) $type['icon']));
                 }
 
                 if(!empty($type['root'])) {
@@ -372,6 +374,53 @@ class TypeRocketUI
     }
 
     /**
+     * Apply either a Dashicon or the namespaced SVG saved by the icon picker.
+     *
+     * @param PostType $postType The post type being registered.
+     * @param string $name The saved icon value.
+     */
+    private function applyPostTypeIcon(PostType $postType, string $name): void
+    {
+        if (!$this->isNamespacedIcon($name)) {
+            $postType->setIcon(Sanitize::dash($name));
+            return;
+        }
+
+        if (!RegisteredIcons::isMenuIcon($name)) {
+            return;
+        }
+
+        $postType->setIcon($name);
+
+        if (is_admin()) {
+            // Plugins can register their icons on init, after TypeRocket reads the saved settings.
+            add_action('wp_loaded', static function () use ($postType, $name) {
+                $registered = get_post_type_object($postType->getId());
+                if ($registered && $registered->menu_icon === $name && !\WP_Icons_Registry::get_instance()->is_registered($name)) {
+                    $registered->menu_icon = null;
+                }
+            });
+        }
+    }
+
+    /**
+     * Recognize saved SVG names even after a site moves to an older WordPress installation.
+     *
+     * @param string $name The saved icon value.
+     * @return bool Whether the value has the form of a namespaced SVG name.
+     */
+    private function isNamespacedIcon(string $name): bool
+    {
+        if (!str_contains($name, '/')) {
+            return false;
+        }
+
+        return function_exists('wp_is_valid_icon_name')
+            ? wp_is_valid_icon_name($name)
+            : preg_match('~^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?/[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$~D', $name) === 1;
+    }
+
+    /**
      * Update Model Fillables
      *
      * @param $model
@@ -451,6 +500,47 @@ class TypeRocketUI
     }
 
     /**
+     * Build the post-type icon choices and enqueue each SVG preview once per page.
+     *
+     * @param array $postTypes Saved post-type settings.
+     * @return array{0: array, 1: array} Select options and their attributes.
+     */
+    private function postTypeIconOptions(array $postTypes): array
+    {
+        $dashicons = Dashicons::new()->iconNames();
+        $icons = array_combine($dashicons, $dashicons);
+        $registeredIcons = RegisteredIcons::all(true);
+        $attributes = [];
+        $previews = [];
+
+        foreach ($registeredIcons as $name => $icon) {
+            $class = 'tr-post-type-icon-' . count($attributes);
+            $icons[esc_html($name) . ' ★'] = $name;
+            $attributes[$name] = [
+                'class' => 'tr-post-type-registered-icon ' . $class,
+                /* translators: %s is the WordPress icon collection label. */
+                'title' => sprintf(__('Registered by %s', 'typerocket-ui'), $icon['source']),
+            ];
+            $encoded = base64_encode($icon['preview']);
+            $previews[] = ".tr-post-type-icon-picker + .chosen-container .{$class}{--tr-post-type-icon-preview:url(data:image/svg+xml;base64,{$encoded});}";
+        }
+
+        foreach ($postTypes as $type) {
+            $icon = trim((string) ($type['icon'] ?? ''));
+            if ($this->isNamespacedIcon($icon) && !isset($registeredIcons[$icon])) {
+                /* translators: %s is the saved namespaced SVG icon name. */
+                $icons[esc_html(sprintf(__('%s (unavailable)', 'typerocket-ui'), $icon))] = $icon;
+            }
+        }
+
+        if ($previews) {
+            wp_add_inline_style('typerocket-styles', implode("\n", $previews));
+        }
+
+        return [$icons, $attributes];
+    }
+
+    /**
      * Controller
      *
      * @return View
@@ -467,10 +557,11 @@ class TypeRocketUI
             ]);
         });
 
-        $icons = Dashicons::new()->iconNames();
         $form = Helper::form(WPOption::class, 'update')->setMethod('PUT')->useErrors()->useOld()->setDebugStatus(false)->setGroup(static::OPTION);
 
         $values = json_decode(get_option(static::OPTION), true);
+        [$icons, $iconAttributes] = $this->postTypeIconOptions((array) ($values['post_types'] ?? []));
+
         $list = [
             'Force None *' => '0',
             'Title' => 'title',
@@ -491,7 +582,7 @@ class TypeRocketUI
             $supports[ esc_attr__($key, 'typerocket-ui') ] = $v;
         }
 
-        return View::new( __DIR__ .'/views/typerocket-ui.php', compact('form', 'icons', 'supports', 'values'))
+        return View::new( __DIR__ .'/views/typerocket-ui.php', compact('form', 'icons', 'iconAttributes', 'supports', 'values'))
             ->setEngine(TemplateEngine::class);
     }
 }

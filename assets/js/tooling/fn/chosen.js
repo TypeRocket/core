@@ -15,6 +15,18 @@ export function chosen(obj) {
                 disable_search_threshold: dis,
                 allow_single_deselect: si
             });
+
+            if (this.classList.contains('tr-post-type-icon-picker')) {
+                const $picker = $(this);
+                const updateAttribution = () => {
+                    $picker.next('.chosen-container').find('.chosen-single')
+                        .attr('title', this.selectedOptions[0]?.title || null);
+                };
+
+                $picker.off('.trPostTypeIcon')
+                    .on('change.trPostTypeIcon chosen:updated.trPostTypeIcon', updateAttribution);
+                updateAttribution();
+            }
         });
     }
 }

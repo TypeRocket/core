@@ -140,6 +140,17 @@ $chosen-border-radius: 3px;
 /* @end */
 
 /* @group Results */
+.tr-post-type-icon-picker + .chosen-container .chosen-results .tr-post-type-registered-icon::before {
+  display: inline-block;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+  background-color: currentColor;
+  mask: var(--tr-post-type-icon-preview) center / contain no-repeat;
+  content: '';
+}
+
 .chosen-container .chosen-results {
   color: #444;
   position: relative;

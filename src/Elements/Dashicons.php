@@ -343,6 +343,22 @@ class Dashicons
         "dashicons-table-row-before" =>	'\f15c',
         "dashicons-table-row-delete" =>	'\f15d',
         "dashicons-saved" =>	'\f15e',
+
+        // Additional glyphs and aliases from the WordPress 7.2 Dashicons stylesheet.
+        'dashicons-arrow-up-duplicate' => '\f143',
+        'dashicons-color-picker' => '\f131',
+        'dashicons-edit-large' => '\f327',
+        'dashicons-editor-code-duplicate' => '\f494',
+        'dashicons-lock-duplicate' => '\f315',
+        'dashicons-plus-alt2' => '\f543',
+        'dashicons-twitter-alt' => '\f302',
+        'dashicons-editor-distractionfree' => '\f211',
+        'dashicons-exerpt-view' => '\f164',
+        'dashicons-format-links' => '\f103',
+        'dashicons-format-standard' => '\f109',
+        'dashicons-post-trash' => '\f182',
+        'dashicons-share1' => '\f237',
+        'dashicons-welcome-edit-page' => '\f119',
     ];
 
     /**
