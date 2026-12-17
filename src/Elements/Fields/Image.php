@@ -86,13 +86,13 @@ class Image extends Field implements ScriptField
         $html .= '<div class="button-group">';
         $html .= Html::el( 'input', [
             'type'  => 'button',
-            'class' => 'tr-image-picker-button button',
+            'class' => 'tr-image-picker-button button button-compact tr-field-button',
             'data-size' => $this->getSetting('size', 'thumbnail'),
             'value' => $this->getSetting( 'button' )
         ]);
         $html .= Html::el( 'input', [
             'type'  => 'button',
-            'class' => 'tr-image-picker-clear button',
+            'class' => 'tr-image-picker-clear button button-compact tr-field-button',
             'value' => $this->getSetting( 'clear' )
         ]);
         $html .= '</div>';

@@ -206,6 +206,7 @@ test('imports quoted CSV, saves revisions and stages an earlier revision for sav
 
   const download = grid.getByRole('link', { name: 'Download CSV', exact: true });
   await expect(download).toBeVisible();
+  await expect(download).toHaveCSS('min-height', '32px');
   await expect(download.locator('.dashicons-download')).toHaveAttribute('aria-hidden', 'true');
   const url = await download.getAttribute('href');
   const response = await page.request.get(url);
@@ -234,6 +235,8 @@ test('imports quoted CSV, saves revisions and stages an earlier revision for sav
   const revisions = page.getByRole('dialog', { name: 'Saved revisions' });
   const choices = revisions.locator('.tr-data-grid-csv-revisions button');
   await expect(choices.first()).toBeVisible();
+  await expect(choices.first()).toHaveCSS('min-height', '32px');
+  await expect(revisions.getByRole('button', { name: 'Apply revision' })).toHaveCSS('min-height', '32px');
   for (const choice of await choices.all()) {
     await choice.click();
     await expect(revisions.getByRole('status')).toHaveText('Revision ready to apply.');

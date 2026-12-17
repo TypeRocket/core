@@ -537,7 +537,7 @@ class DataGrid extends Field
         $actions = [];
         if($this->getSetting('wrap_text_enabled', true)) {
             $actions[] = Html::button([
-                'class' => 'button button-compact',
+                'class' => 'button button-compact tr-field-button',
                 'type' => 'button',
                 'data-tr-grid-wrap-toggle' => 'true',
                 'aria-pressed' => 'false',
@@ -557,7 +557,7 @@ class DataGrid extends Field
                 $this->historyButton('redo', __('Redo grid change', 'typerocket-domain')),
             ]);
             $actions[] = Html::button([
-                'class' => 'button button-compact tr-data-grid-history-open',
+                'class' => 'button button-compact tr-field-button tr-data-grid-history-open',
                 'type' => 'button',
                 'data-tr-grid-history-open' => 'true',
                 'aria-label' => __('History', 'typerocket-domain'),
@@ -576,8 +576,8 @@ class DataGrid extends Field
                     Html::p([], esc_html__('Restore this point?', 'typerocket-domain')),
                     Html::p(['class' => 'tr-data-grid-history-impact', 'data-tr-grid-history-impact' => 'true']),
                     Html::div(['class' => 'tr-data-grid-history-confirmation-actions'], [
-                        Html::button(['class' => 'button button-small', 'type' => 'button', 'data-tr-grid-history-cancel' => 'true'], esc_html__('Cancel', 'typerocket-domain')),
-                        Html::button(['class' => 'button button-small button-primary', 'type' => 'button', 'data-tr-grid-history-confirm' => 'true'], esc_html__('Confirm', 'typerocket-domain')),
+                        Html::button(['class' => 'button button-compact tr-field-button', 'type' => 'button', 'data-tr-grid-history-cancel' => 'true'], esc_html__('Cancel', 'typerocket-domain')),
+                        Html::button(['class' => 'button button-compact tr-field-button button-primary', 'type' => 'button', 'data-tr-grid-history-confirm' => 'true'], esc_html__('Confirm', 'typerocket-domain')),
                     ]),
                     Html::div(['class' => 'tr-data-grid-history-error', 'role' => 'status', 'aria-atomic' => 'true']),
                 ]),
@@ -607,7 +607,7 @@ class DataGrid extends Field
     protected function historyButton(string $action, string $label): Html
     {
         return Html::button([
-            'class' => 'button button-compact',
+            'class' => 'button button-compact tr-field-button',
             'type' => 'button',
             'data-tr-grid-history-action' => $action,
             'aria-label' => $label,
@@ -766,7 +766,7 @@ class DataGrid extends Field
             $grant = DataGridCsv::issueRead($state['context'], $state['record'], $state['path'], $state['file'],
                 $revisions, $csvRows, $csvColumns);
             $controls[] = Html::a([$this->icon('download'), esc_html__('Download CSV', 'typerocket-domain')], DataGridCsvDownload::url($grant), [
-                'class' => 'button button-compact',
+                'class' => 'button button-compact tr-field-button',
                 'data-tr-grid-csv-download' => 'true',
             ]);
             if (!$locked) {
@@ -796,7 +796,7 @@ class DataGrid extends Field
     {
         return Html::button([
             'type' => 'button',
-            'class' => 'button button-compact',
+            'class' => 'button button-compact tr-field-button',
             'aria-haspopup' => 'dialog',
             'data-tr-grid-csv-' . $action => 'true',
         ], [$this->icon($icon), esc_html($label)]);
@@ -832,7 +832,7 @@ class DataGrid extends Field
                 if (has_action('admin_post_' . DataGridCsvDownload::ACTION)) {
                     $grant = DataGridCsv::issueRead($context, $record, $path, $reference[DataGridCsv::LOCATOR], $settings['revisions'] ?? null);
                     $notice .= Html::a(esc_html__('Download CSV', 'typerocket-domain'), DataGridCsvDownload::url($grant),
-                        ['class' => 'button button-small']);
+                        ['class' => 'button button-compact tr-field-button']);
                 }
             }
         } catch (ModelException|\RuntimeException) {
@@ -911,7 +911,7 @@ class DataGrid extends Field
             $attributes['disabled'] = 'disabled';
         }
 
-        $attributes['class'] = $icon ? 'tr-data-grid-menu-action' : 'button button-small';
+        $attributes['class'] = $icon ? 'tr-data-grid-menu-action' : 'button button-compact tr-field-button';
         return Html::button($attributes, [
             $this->icon($icon ?? 'plus-alt2'),
             esc_html($label),

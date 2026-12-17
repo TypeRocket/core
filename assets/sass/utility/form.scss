@@ -17,6 +17,78 @@
     margin-top: 20px;
 }
 
+// Supply the Compact desktop size on WordPress versions that predate button-compact.
+@media screen and (min-width: 783px) {
+    .button.button-compact.tr-field-button {
+        box-sizing: border-box;
+        min-block-size: var(--tr-field-control-size);
+        padding: 0 12px;
+        line-height: calc(var(--tr-field-control-size) - 2px);
+    }
+
+    :is(.tr-control-section input, input[data-tr-field], .tr-position-inputs input):is(
+        [type="text"], [type="search"], [type="password"], [type="email"], [type="tel"],
+        [type="url"], [type="number"], [type="color"], [type="date"], [type="datetime"],
+        [type="datetime-local"], [type="month"], [type="time"], [type="week"]
+    ) {
+        min-block-size: var(--tr-field-control-size);
+    }
+
+    :is(.tr-control-section select, select[data-tr-field], .tr-matrix-controls > select,
+        .tr-data-grid-csv-separator select, .tr-data-grid-type-control select
+    ):is(:not([size]), [size="1"]):not([multiple]) {
+        min-block-size: var(--tr-field-control-size);
+        line-height: calc(var(--tr-field-control-size) - 2px);
+    }
+}
+
+.tr-text-input input[type="file"][data-tr-field] {
+    padding: 0;
+
+    &::file-selector-button {
+        min-block-size: var(--tr-field-control-size);
+        margin-inline-end: 8px;
+        padding-inline: 12px;
+        border: 1px solid currentColor;
+        border-radius: 3px;
+        background: #fff;
+        color: var(--tr-profile-color);
+        font: inherit;
+        cursor: pointer;
+    }
+
+    &:hover::file-selector-button {
+        background: #f0f0f1;
+    }
+}
+
+.wp-picker-container:has(.tr-color-picker) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+
+    .wp-picker-open + .wp-picker-input-wrap {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    > .wp-picker-holder {
+        flex-basis: 100%;
+    }
+
+    .button:is(.wp-color-result, .wp-picker-clear, .wp-picker-default) {
+        min-block-size: var(--tr-field-control-size);
+        margin: 0;
+    }
+
+    :is(.wp-color-result-text, .button.wp-picker-clear, .button.wp-picker-default) {
+        line-height: calc(var(--tr-field-control-size) - 2px);
+    }
+}
+
 /* Input Errors
 ----------------------------------------------------------------------- */
 

@@ -123,9 +123,9 @@ class Repeater extends Field implements ScriptField
 
         // main controls
         $control_list = [
-            'flip' => ['class' => 'tr-repeater-action-flip button', 'value' => $controls['flip'], 'title' => $controls['flip'] ],
-            'contract' => ['class' => "tr-repeater-action-collapse button {$expanded}", 'value' => $expand_label, 'title' => $controls['contract'], 'data-contract' => $controls['contract'], 'data-expand' => $controls['expand']],
-            'clear' => ['class' => 'tr-repeater-action-clear button', 'value' => $controls['clear'], 'title' => $controls['clear'] ],
+            'flip' => ['class' => 'tr-repeater-action-flip button button-compact tr-field-button', 'value' => $controls['flip'], 'title' => $controls['flip'] ],
+            'contract' => ['class' => "tr-repeater-action-collapse button button-compact tr-field-button {$expanded}", 'value' => $expand_label, 'title' => $controls['contract'], 'data-contract' => $controls['contract'], 'data-expand' => $controls['expand']],
+            'clear' => ['class' => 'tr-repeater-action-clear button button-compact tr-field-button', 'value' => $controls['clear'], 'title' => $controls['clear'] ],
         ];
 
         apply_filters('typerocket_repeater_controls', $control_list, $this);
@@ -140,10 +140,10 @@ class Repeater extends Field implements ScriptField
 
         $add_value = $num_repeaters < $this->limit ? $controls['add'] : $controls['limit'];
         $add_class = $num_repeaters < $this->limit ? '' : 'disabled';
-        $add_class = $add_class . ' button tr-repeater-action-add-button';
+        $add_class = $add_class . ' button button-compact tr-field-button tr-repeater-action-add-button';
         $add_button = Html::el('input', ['type' => 'button', 'value' => $add_value, 'class' => $add_class . ' tr-repeater-action-add', 'data-add' => $controls['add'], 'data-limit' => $controls['limit']]);
         $html .= $this->limit < 99999 ? "<p class=\"tr-field-help-top\">{$limit} {$this->limit}</p>" : '';
-        $html .= "<div class=\"controls\"><div class=\"tr-d-inline tr-mr-10\">{$add_button}</div><div class=\"button-group tr-d-inline\">{$controls_html}</div>{$help}<div>{$default_null}</div></div>";
+        $html .= "<div class=\"controls\"><div>{$add_button}</div><div class=\"button-group\">{$controls_html}</div>{$help}{$default_null}</div>";
 
         // replace name attr with data-tr-name so fields are not saved
         $templateFields = str_replace( ' name="', ' data-tr-name="', $this->getTemplateFields($form, $name) );

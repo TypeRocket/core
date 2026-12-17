@@ -253,14 +253,14 @@ function openDialog(trigger, title, panel, applyLabel, apply, open, close, width
         buttons: [
             {
                 text: __('Cancel', 'typerocket-domain'),
-                class: 'button',
+                class: 'button button-compact tr-field-button',
                 click() {
                     dialog.dialog('close');
                 },
             },
             {
                 text: applyLabel,
-                class: 'button button-primary tr-data-grid-csv-apply',
+                class: 'button button-compact tr-field-button button-primary tr-data-grid-csv-apply',
                 disabled: true,
                 click() {
                     if (apply()) {
@@ -512,7 +512,7 @@ export function openGridRevisions(grid, trigger, prepare, apply) {
         const validDate = !Number.isNaN(date.valueOf());
         const label = revision.label || (validDate ? date.toLocaleString() : revision.date);
         const item = node('li');
-        const control = node('button', '', 'button button-small');
+        const control = node('button', '', 'button button-compact tr-field-button');
         const icon = node('span', '', 'dashicons dashicons-backup');
         const timestamp = node('time', label);
         if (validDate) {

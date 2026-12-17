@@ -735,7 +735,7 @@ function appendHistoryPoint(history, id, message, parent, changes) {
     });
     row.title = time.textContent;
 
-    button.className = 'button button-small tr-data-grid-history-restore';
+    button.className = 'button button-compact tr-field-button tr-data-grid-history-restore';
     button.type = 'button';
     button.dataset.trGridHistoryTarget = id;
     button.dataset.trGridHistoryLabel = message;

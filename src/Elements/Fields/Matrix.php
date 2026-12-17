@@ -161,9 +161,9 @@ class Matrix extends Field implements ScriptField
         }
 
         $controls_buttons = [
-            'flip' => "<input type=\"button\" value=\"{$controls['flip']}\" class=\"tr-repeater-action-flip button\">",
-            'contract' => "<input type=\"button\" value=\"{$expand_label}\" data-contract=\"{$controls['contract']}\" data-expand=\"{$controls['expand']}\" class=\"tr-repeater-action-collapse button {$expanded}\">",
-            'clear' => "<input type=\"button\" value=\"{$controls['clear']}\" class=\"tr-repeater-action-clear button\">",
+            'flip' => "<input type=\"button\" value=\"{$controls['flip']}\" class=\"tr-repeater-action-flip button button-compact tr-field-button\">",
+            'contract' => "<input type=\"button\" value=\"{$expand_label}\" data-contract=\"{$controls['contract']}\" data-expand=\"{$controls['expand']}\" class=\"tr-repeater-action-collapse button button-compact tr-field-button {$expanded}\">",
+            'clear' => "<input type=\"button\" value=\"{$controls['clear']}\" class=\"tr-repeater-action-clear button button-compact tr-field-button\">",
         ];
 
         $remove_class = $this->confirmRemove ? 'tr-repeater-confirm-remove' : '';
@@ -187,8 +187,8 @@ class Matrix extends Field implements ScriptField
 <div class='tr-matrix tr-repeater'>
 <div class='tr-matrix-controls controls'>
 {$select}
-<div class=\"tr-mr-10 tr-d-inline\">
-<input type=\"button\" value=\"{$controls['add']}\" data-root=\"{$home_url}\" data-tr-group=\"{$group}\" class=\"button tr-matrix-add-button\">
+<div>
+<input type=\"button\" value=\"{$controls['add']}\" data-root=\"{$home_url}\" data-tr-group=\"{$group}\" class=\"button button-compact tr-field-button tr-matrix-add-button\">
 </div>
 <div class=\"button-group\">
 {$controls_html}
@@ -216,7 +216,7 @@ class Matrix extends Field implements ScriptField
         if ($options) {
             $generator = new Html();
             $generator->el( 'select', [
-                'class' => "tr-mr-10 tr-d-inline matrix-select matrix-select-{$name}",
+                'class' => "matrix-select matrix-select-{$name}",
                 'data-group' => $this->getGroupWithFrom(),
             ]);
             $default = $this->getSetting('default');

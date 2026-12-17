@@ -1,5 +1,31 @@
 /* Editor
 ----------------------------------------------------------------------- */
+.typerocket-elements-fields-wordpresseditor {
+  .wp-media-buttons .button {
+    min-block-size: var(--tr-field-control-size);
+    line-height: calc(var(--tr-field-control-size) - 2px);
+  }
+
+  .quicktags-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+
+    .ed_button.button.button-small {
+      block-size: var(--tr-field-control-size);
+      margin: 0;
+      line-height: calc(var(--tr-field-control-size) - 2px);
+    }
+  }
+
+  .mce-toolbar .mce-btn button,
+  .quicktags-toolbar .qt-dfw {
+    box-sizing: border-box;
+    min-block-size: var(--tr-field-control-size);
+  }
+}
+
 .tr-control-section {
   .redactor-focus,
   .redactor-focus:focus {

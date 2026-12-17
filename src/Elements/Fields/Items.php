@@ -81,19 +81,19 @@ class Items extends Field implements ScriptField
         $add_buttom = $num_items < $this->limit ? $controls['add'] : $controls['limit'];
 
         $prepend = Html::input('button', null, $add_buttom, [
-            'class' => ($num_items < $this->limit ? '' : 'disabled') . 'tr-items-list-button tr-items-prepend button',
+            'class' => ($num_items < $this->limit ? '' : 'disabled') . 'tr-items-list-button tr-items-prepend button button-compact tr-field-button',
             'data-add' => $controls['add'],
             'data-limit' => $controls['limit'],
         ]);
 
         $append = Html::input('button', null, $add_buttom, [
-            'class' => ($num_items < $this->limit ? '' : 'disabled') . 'tr-items-list-button tr-items-append button',
+            'class' => ($num_items < $this->limit ? '' : 'disabled') . 'tr-items-list-button tr-items-append button button-compact tr-field-button',
             'data-add' => $controls['add'],
             'data-limit' => $controls['limit'],
         ]);
 
         $clear = Html::input('button', null, $controls['clear'], [
-            'class' => 'tr-items-list-clear button',
+            'class' => 'tr-items-list-clear button button-compact tr-field-button',
         ]);
 
         $html .= Html::div(['class' => 'button-group'], [

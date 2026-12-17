@@ -427,3 +427,51 @@ $chosen-border-radius: 3px;
   }
 }
 /* @end */
+
+/* Compact controls for TypeRocket selects */
+.tr-chosen-select-js + .chosen-container-single {
+  .chosen-single {
+    line-height: calc(var(--tr-field-control-size) - 2px);
+    min-block-size: var(--tr-field-control-size);
+  }
+
+  .chosen-single-with-deselect span {
+    margin-inline: 0 58px;
+  }
+
+  &:not(.chosen-disabled) .chosen-single abbr {
+    @include tr-field-icon-button;
+    inset: auto;
+    inset-block-start: 50%;
+    inset-inline-end: 24px;
+    transform: translateY(-50%);
+  }
+
+  .chosen-search input[type="text"] {
+    min-block-size: var(--tr-field-control-size);
+  }
+}
+
+.tr-chosen-select-js + .chosen-container-multi {
+  .chosen-choices {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-block-size: var(--tr-field-control-size);
+
+    li {
+      float: none;
+    }
+
+    .search-field input[type="text"] {
+      margin: 0;
+      block-size: calc(var(--tr-field-control-size) - 2px);
+      min-block-size: calc(var(--tr-field-control-size) - 2px);
+    }
+
+    .search-choice {
+      margin: 0;
+    }
+  }
+}

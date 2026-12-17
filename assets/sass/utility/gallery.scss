@@ -40,18 +40,17 @@
 }
 
 .tr-gallery-remove, .tr-image-edit {
+    @include tr-field-icon-button;
     color: #fff;
     position: absolute;
     left: 7px;
     top: 7px;
     z-index: 3;
     text-decoration: none;
-    padding: 3px;
     border-radius: 25px;
     background: rgba(11, 11, 11, 0.69);
     backdrop-filter: blur(2px);
     box-shadow: none;
-    display: block;
 
     &:hover, &:focus {
         color: #fff;
@@ -62,7 +61,7 @@
 
 .tr-image-edit {
     .tr-gallery-item & {
-        left: 40px;
+        left: calc(13px + var(--tr-field-control-size));
     }
 
     &:hover, &:focus {

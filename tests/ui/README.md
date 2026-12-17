@@ -23,6 +23,10 @@ This folder is not part of the Composer package (`/tests` is `export-ignore`). P
 
 `specs/data-grid.spec.js` captures the initial standalone and repeater grids in each colour scheme and tests spreadsheet paste, editing, and saving. It also checks cloning a repeater grid when TypeRocket Pro provides the clone control.
 
+`specs/field-buttons.spec.js` checks Compact sizing for single-line inputs, selects, buttons, and control rows, plus the default submit size in the [TypeRocket Field Buttons demo](http://localhost:8080/wp-admin/admin.php?page=trcoreui_buttons&tr_dev_tools=off).
+Open a color or date picker, hover over the sample Builder thumbnail, or open Grid History to see their controls.
+The demo also links to a file-backed grid for Download CSV and saved revisions.
+
 Every test also fails on a JavaScript error.
 
 ## Setup

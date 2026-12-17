@@ -49,7 +49,7 @@ class Builder extends Matrix
             <div class="tr-builder-hidden-field"><?php echo $default_null; ?></div>
             <div class="tr-builder-controls">
                 <div class="select">
-                    <input type="button" value="<?php echo esc_attr($add_button_value); ?>" class="button tr-builder-add-button">
+                    <input type="button" value="<?php echo esc_attr($add_button_value); ?>" class="button button-compact tr-field-button tr-builder-add-button">
                     <?php echo $this->getSelectHtml(); ?>
                 </div>
                 <ul data-thumbnails="<?php echo $this->urls['components']; ?>" class="tr-components">

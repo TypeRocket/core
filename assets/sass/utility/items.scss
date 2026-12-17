@@ -19,8 +19,10 @@
         }
 
         .remove {
-            right: 12px;
-            top: 17px;
+            @include tr-field-icon-button;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
 
             &:focus {
                 outline: none;

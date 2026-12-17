@@ -1,6 +1,7 @@
 /* Search Field
 ----------------------------------------------------------------------- */
 .tr-search-chosen-item-remove {
+    @include tr-field-icon-button;
     color: $delete;
     position: absolute;
     top: 50%;
@@ -112,7 +113,9 @@
 }
 
 .tr-search-selected {
-    padding: 5px 32px 5px 7px;
+    box-sizing: border-box;
+    min-block-size: var(--tr-field-control-size);
+    padding: 5px calc(var(--tr-field-control-size) + 3px) 5px 7px;
     margin-top: 5px;
     font-size: 14px;
     border: 1px solid $gray_border;
@@ -165,7 +168,9 @@
         > li {
             cursor: move;
             position: relative;
-            padding: 5px 32px 5px 7px;
+            box-sizing: border-box;
+            min-block-size: var(--tr-field-control-size);
+            padding: 5px calc(var(--tr-field-control-size) + 3px) 5px 7px;
             margin: 0;
             border: solid $gray_border 1px;
             border-top: none;

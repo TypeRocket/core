@@ -28,6 +28,15 @@
     @include tr-dash-icon;
 }
 
+@mixin tr-field-icon-button {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: var(--tr-field-control-size);
+    block-size: var(--tr-field-control-size);
+    padding: 0;
+}
+
 .tr-control-icon-remove:before {
     content: "\f335";
 }

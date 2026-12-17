@@ -54,13 +54,13 @@ class File extends Field implements ScriptField
         $html .= '<div class="button-group">';
         $html .= $generator->el( 'input', [
             'type'  => 'button',
-            'class' => 'tr-file-picker-button button',
+            'class' => 'tr-file-picker-button button button-compact tr-field-button',
             'value' => $this->getSetting( 'button' ),
             'data-type' => $this->getSetting( 'type', '' ) // https://codex.wordpress.org/Function_Reference/get_allowed_mime_types
         ]);
         $html .= $generator->el( 'input', [
             'type'  => 'button',
-            'class' => 'tr-file-picker-clear button',
+            'class' => 'tr-file-picker-clear button button-compact tr-field-button',
             'value' => $this->getSetting( 'clear' )
         ]);
         $html .= '</div>';

@@ -9,8 +9,8 @@
 }
 
 .tr-data-grid {
-  --tr-data-grid-cell-height: 30px;
-  --tr-data-grid-coordinate-height: 27px;
+  --tr-data-grid-cell-height: var(--tr-field-control-size);
+  --tr-data-grid-coordinate-height: var(--tr-field-control-size);
   --tr-data-grid-column-min-width: 10rem;
   --tr-data-grid-rule: #dcdcde;
   --tr-data-grid-header: #f6f7f7;
@@ -322,10 +322,10 @@
       display: grid;
       place-items: center;
       box-sizing: border-box;
-      width: 20px;
-      height: 20px;
-      margin-block-start: -10px;
-      margin-inline-start: -10px;
+      inline-size: var(--tr-field-control-size);
+      block-size: var(--tr-field-control-size);
+      margin-block-start: calc(var(--tr-field-control-size) / -2);
+      margin-inline-start: calc(var(--tr-field-control-size) / -2);
       border: 1px solid var(--tr-profile-color);
       border-radius: 50%;
       background: #fff;
@@ -361,7 +361,8 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 26px;
+    inline-size: var(--tr-field-control-size);
+    min-block-size: var(--tr-field-control-size);
     margin: 0;
     padding: 0;
     border: 1px solid transparent;
@@ -496,7 +497,7 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    min-height: 32px;
+    min-height: var(--tr-field-control-size);
     margin: 0;
     padding: 5px 9px;
     appearance: none;
@@ -644,7 +645,7 @@
     gap: 6px;
     margin-top: 8px;
 
-    .button.button-small {
+    .button.button-compact {
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -714,7 +715,7 @@
     }
 
     .button-link.tr-data-grid-handle {
-      width: 44px;
+      inline-size: 44px;
     }
 
     .tr-data-grid-menu-action {
@@ -916,6 +917,20 @@
   }
 }
 
+.ui-dialog:has(> .tr-data-grid-history, > .tr-data-grid-csv-dialog) {
+  .ui-dialog-titlebar-close {
+    @include tr-field-icon-button;
+    inset-block-start: 2px;
+    inset-inline-end: 2px;
+
+    &::before {
+      inline-size: auto;
+      block-size: auto;
+      line-height: 1;
+    }
+  }
+}
+
 .ui-dialog:has(> .tr-data-grid-csv-import) {
   position: fixed;
   // Keep the dialog centered and its footer reachable as the preview grows.
@@ -996,7 +1011,7 @@
     }
 
     ::file-selector-button {
-      min-block-size: 28px;
+      min-block-size: var(--tr-field-control-size);
       margin-inline-end: 8px;
       padding-inline: 8px;
       border: 1px solid currentColor;
