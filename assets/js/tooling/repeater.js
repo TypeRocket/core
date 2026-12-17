@@ -1,7 +1,7 @@
 const { __ } = wp.i18n;
 const $ = window.jQuery;
 
-import {tr_add_button_toggle_limit, tr_replace_repeater_hash} from "./fn/tr-helpers";
+import {tr_add_button_toggle_limit, tr_replace_repeater_hash, tr_set_field_button_label} from "./fn/tr-helpers";
 
 export function tr_repeater() {
 
@@ -64,7 +64,7 @@ export function tr_repeater() {
     });
 
     $(document).on('click keydown', '.tr-repeater-fields.tr-repeater-confirm-remove .tr-repeater-remove', function(e) {
-        if(e.keyCode && e.keyCode !== 13) {
+        if(e.keyCode && e.keyCode !== 13 && e.keyCode !== 32) {
             return;
         }
 
@@ -75,7 +75,7 @@ export function tr_repeater() {
     });
 
     $(document).on('click keydown', '.tr-repeater-remove', function(e) {
-        if(e.keyCode && e.keyCode !== 13) {
+        if(e.keyCode && e.keyCode !== 13 && e.keyCode !== 32) {
             return;
         }
 
@@ -96,7 +96,7 @@ export function tr_repeater() {
     $(document).on('click keydown', '.tr-repeater-collapse', function(e) {
         let $group, $group_parent, is_expanded, is_collapsed;
 
-        if(e.keyCode && e.keyCode !== 13) {
+        if(e.keyCode && e.keyCode !== 13 && e.keyCode !== 32) {
             return;
         }
 
@@ -138,15 +138,24 @@ export function tr_repeater() {
      * Master Controls
      */
     $(document).on('click', '.tr-repeater-action-collapse', function(e) {
+        const $button = $(this);
+        const wasExpanded = $button.hasClass('tr-repeater-expanded');
+        const label = $button.attr(wasExpanded ? 'data-expand' : 'data-contract');
+        tr_set_field_button_label($button, label);
+        $button.children('.tr-field-button-icon')
+            .toggleClass('dashicons-arrow-up-alt2', !wasExpanded)
+            .toggleClass('dashicons-arrow-down-alt2', wasExpanded);
+        if ($button.is('[title]')) {
+            $button.attr('title', label);
+        }
+
         let $groups_group;
-        $groups_group = $(this).parent().parent().next().next();
-        if ($(this).hasClass('tr-repeater-expanded')) {
-            $(this).val($(this).data('expand'));
+        $groups_group = $button.parent().parent().next().next();
+        if (wasExpanded) {
             // $(this).addClass('tr-repeater-contacted');
-            $(this).removeClass('tr-repeater-expanded').removeClass('tr-repeater-group-expanded');
+            $button.removeClass('tr-repeater-expanded').removeClass('tr-repeater-group-expanded');
         } else {
-            $(this).val($(this).data('contract'));
-            $(this).addClass('tr-repeater-expanded');
+            $button.addClass('tr-repeater-expanded');
             // $(this).removeClass('tr-repeater-contacted');
             $groups_group.find('> .tr-repeater-group').removeClass('tr-repeater-group-collapsed');
         }
@@ -165,7 +174,7 @@ export function tr_repeater() {
         if (confirm(__('Remove all items?', 'typerocket-domain'))) {
             $(this).parent().parent().next().next().html('');
             var add = $(this).parent().prev().children();
-            add.removeClass('disabled').attr('value', add.data('add'))
+            tr_add_button_toggle_limit(add, false);
         }
         e.preventDefault();
     });

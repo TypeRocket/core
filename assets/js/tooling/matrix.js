@@ -1,4 +1,4 @@
-import { tr_apply_repeater_callbacks } from './fn/tr-helpers.js';
+import { tr_apply_repeater_callbacks, tr_set_field_button_label } from './fn/tr-helpers.js';
 
 ;jQuery(document).ready(function($) {
     $(document).on('click', '.tr-matrix-add-button', function(e) {
@@ -10,7 +10,8 @@ import { tr_apply_repeater_callbacks } from './fn/tr-helpers.js';
             $select = $that.parent().prev();
             button_txt = $that.val();
             type = $select.val();
-            $that.attr('disabled', 'disabled').val('Adding...');
+            $that.attr('disabled', 'disabled');
+            tr_set_field_button_label($that, 'Adding...');
             url = trHelpers.site_uri+'/tr-api/matrix/' + group + '/' + type;
             form_group = $select.attr('data-group');
             $.ajax({
@@ -25,10 +26,12 @@ import { tr_apply_repeater_callbacks } from './fn/tr-helpers.js';
                     data = $(data);
                     data.prependTo($fields).hide().delay(10).slideDown(300).scrollTop('100%');
                     tr_apply_repeater_callbacks(data);
-                    $that.val(button_txt).removeAttr('disabled', 'disabled');
+                    tr_set_field_button_label($that, button_txt);
+                    $that.removeAttr('disabled', 'disabled');
                 },
                 error: function(jqXHR) {
-                    $that.val('Try again - Error ' + jqXHR.status).removeAttr('disabled', 'disabled');
+                    tr_set_field_button_label($that, 'Try again - Error ' + jqXHR.status);
+                    $that.removeAttr('disabled', 'disabled');
                 }
             });
         }

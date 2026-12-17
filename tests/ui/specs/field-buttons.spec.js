@@ -20,13 +20,13 @@ async function expectCompactControls(scope, selectors) {
   }
 }
 
-async function expectAlignedRow(row, selectors) {
+async function expectAlignedRow(row, selectors, minimumGap = 4) {
   const boxes = await Promise.all(selectors.map((selector) => row.locator(selector).boundingBox()));
   for (let i = 1; i < boxes.length; i++) {
     const previous = boxes[i - 1];
     const current = boxes[i];
     expect(Math.abs(previous.y + previous.height / 2 - current.y - current.height / 2)).toBeLessThanOrEqual(1);
-    expect(current.x - previous.x - previous.width).toBeGreaterThanOrEqual(4);
+    expect(current.x - previous.x - previous.width).toBeGreaterThanOrEqual(minimumGap);
   }
 }
 
@@ -35,6 +35,24 @@ async function expectCompactFileButton(input) {
     const style = getComputedStyle(field, '::file-selector-button');
     return Math.max(parseFloat(style.height) || 0, parseFloat(style.minHeight) || 0);
   })).toBe(compactSize);
+}
+
+async function expectFieldButtonIcon(button, label, glyph) {
+  await expect(button).toHaveAccessibleName(label);
+  await expect(button).toHaveCSS('display', /^(inline-)?flex$/);
+  const icon = button.locator(`:scope > .dashicons-${glyph}`);
+  await expect(icon).toBeVisible();
+  await expect(icon).toHaveAttribute('aria-hidden', 'true');
+  await expect(icon).toHaveCSS('font-size', '16px');
+  await expect(icon).toHaveCSS('line-height', '16px');
+  expect(await icon.evaluate((element) => getComputedStyle(element, '::before').content)).not.toBe('none');
+
+  const [mark, text] = await Promise.all([
+    icon.boundingBox(),
+    button.locator(':scope > .tr-field-button-label').boundingBox(),
+  ]);
+  expect(Math.abs(mark.y + mark.height / 2 - text.y - text.height / 2)).toBeLessThanOrEqual(1);
+  expect(text.x - mark.x - mark.width).toBeCloseTo(4, 0);
 }
 
 test('matches single-line controls to compact buttons and aligns action rows', async ({ page }) => {
@@ -90,6 +108,8 @@ test('matches single-line controls to compact buttons and aligns action rows', a
     expect(button.x).toBeGreaterThanOrEqual(row.x - 1);
     expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width + 1);
   }
+  await expectFieldButtonIcon(matrix.locator('.tr-matrix-add-button'), 'Add New', 'plus-alt2');
+  await expectAlignedRow(matrix, ['.tr-repeater-action-flip', '.tr-repeater-action-collapse', '.tr-repeater-action-clear'], -1);
   await expect(matrix).toHaveScreenshot('compact-matrix-controls-narrow-modern.png');
   expect(errors).toEqual([]);
 });
@@ -121,6 +141,10 @@ test('uses compact sizes across Core field controls and the default size for sub
     '.tr-file-picker-button',
     '.tr-file-picker-clear',
   ]);
+  await expectFieldButtonIcon(media.locator('.tr-image-picker-button'), 'Insert Image', 'format-image');
+  await expectFieldButtonIcon(media.locator('.tr-image-picker-clear'), 'Clear', 'no-alt');
+  await expectFieldButtonIcon(media.locator('.tr-file-picker-button'), 'Insert File', 'media-default');
+  await expectFieldButtonIcon(media.locator('.tr-file-picker-clear'), 'Clear', 'no-alt');
   await expectCompactFileButton(media.locator('input[type="file"]'));
   await expect(media).toHaveScreenshot('media-buttons-modern.png');
   await media.locator('.tr-image-picker-button').click();
@@ -136,6 +160,7 @@ test('uses compact sizes across Core field controls and the default size for sub
     picker.close();
   });
   await expectCompactControls(media, ['.tr-image-edit']);
+  await expect(media.getByRole('link', { name: 'Edit', exact: true })).toHaveClass(/\bdashicons-edit\b/);
   await expect(media.locator('.tr-image-picker-placeholder img')).toBeVisible();
   await expect(media).toHaveScreenshot('media-edit-button-modern.png');
 
@@ -229,6 +254,82 @@ test('uses compact sizes across Core field controls and the default size for sub
     original.remove();
     return control.getBoundingClientRect().height - nativeHeight;
   })).toBe(0);
+
+  await media.locator('.tr-image-picker-clear').press('Enter');
+  await expect(media.locator('.tr-image-edit')).toHaveCount(0);
+  await media.locator('.tr-file-picker-button').press('Enter');
+  await page.evaluate(() => {
+    const picker = wp.media.frames.file_frame;
+    const url = new URL('/wp-includes/images/media/default.svg', location.href).href;
+    picker.state().get('selection').reset([new wp.media.model.Attachment({ id: 2, url })]);
+    picker.trigger('select');
+    picker.close();
+  });
+  const file = media.locator('.tr-file-picker-placeholder a');
+  await expect(file).toBeVisible();
+  await media.locator('.tr-file-picker-clear').press('Enter');
+  await expect(file).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('keeps icons on Items, Repeater and Matrix actions as their labels change', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto(fixture);
+
+  const lists = page.locator('#fixture-button-lists');
+  const prepend = lists.locator('.tr-items-prepend');
+  const append = lists.locator('.tr-items-append');
+  await expectFieldButtonIcon(prepend, 'Add New', 'plus-alt2');
+  await expectFieldButtonIcon(append, 'Add New', 'plus-alt2');
+  await expectFieldButtonIcon(lists.locator('.tr-items-list-clear'), 'Clear All', 'no-alt');
+
+  await append.press('Enter');
+  await expectFieldButtonIcon(prepend, 'Limit Hit', 'plus-alt2');
+  await expectFieldButtonIcon(append, 'Limit Hit', 'plus-alt2');
+  const removeItem = lists.locator('.tr-items-list-item-remove').last();
+  await expect(removeItem).toHaveAccessibleName('Remove Item');
+  await removeItem.press('Enter');
+  await expectFieldButtonIcon(append, 'Add New', 'plus-alt2');
+  page.once('dialog', (dialog) => dialog.accept());
+  await lists.locator('.tr-items-list-clear').press('Enter');
+  await expect(append).toBeHidden();
+  await expectFieldButtonIcon(prepend, 'Add New', 'plus-alt2');
+
+  const repeater = lists.locator('.tr-repeater');
+  const matrix = page.locator('#fixture-button-components .tr-matrix');
+  const addPanel = matrix.locator('.tr-matrix-add-button');
+  const addRow = repeater.locator('.tr-repeater-action-add');
+  const appendRow = repeater.locator('.tr-repeater-action-add-append');
+  await expectFieldButtonIcon(addRow, 'Add New', 'plus-alt2');
+  await expectFieldButtonIcon(appendRow, 'Add New', 'plus-alt2');
+  await expectFieldButtonIcon(addPanel, 'Add New', 'plus-alt2');
+
+  for (const field of [repeater, matrix]) {
+    const flip = field.locator('.tr-repeater-action-flip');
+    await expectFieldButtonIcon(flip, 'Flip', 'leftright');
+    await expect(flip.locator('.dashicons-leftright')).toHaveCSS('rotate', '90deg');
+    await expectFieldButtonIcon(field.locator('.tr-repeater-action-clear'), 'Clear All', 'no-alt');
+    const collapse = field.locator('.tr-repeater-action-collapse');
+    await expectFieldButtonIcon(collapse, 'Contract', 'arrow-up-alt2');
+    await collapse.press('Enter');
+    await expectFieldButtonIcon(collapse, 'Expand', 'arrow-down-alt2');
+    await collapse.press('Space');
+    await expectFieldButtonIcon(collapse, 'Contract', 'arrow-up-alt2');
+    const firstRow = field.locator('.tr-repeater-fields > .tr-repeater-group').first();
+    await expect(firstRow.getByRole('button', { name: 'Remove' })).toHaveCSS('font-family', 'dashicons');
+  }
+
+  await appendRow.press('Enter');
+  await expectFieldButtonIcon(addRow, 'Limit Hit', 'plus-alt2');
+  await expectFieldButtonIcon(appendRow, 'Limit Hit', 'plus-alt2');
+  const row = repeater.locator('ol.tr-repeater-fields > .tr-repeater-group').last();
+  await row.getByRole('button', { name: 'Remove' }).press('Space');
+  await expectFieldButtonIcon(appendRow, 'Add New', 'plus-alt2');
+
+  await page.route('**/tr-api/matrix/**', (route) => route.fulfill({ status: 503, body: '' }), { times: 1 });
+  await addPanel.press('Enter');
+  await expectFieldButtonIcon(addPanel, 'Try again - Error 503', 'plus-alt2');
+  await expect(addPanel).toBeEnabled();
   expect(errors).toEqual([]);
 });
 

@@ -4,6 +4,7 @@ namespace TypeRocket\Elements\Fields;
 use TypeRocket\Elements\Traits\ControlsSetting;
 use TypeRocket\Elements\Traits\DefaultSetting;
 use TypeRocket\Elements\Traits\OptionsTrait;
+use TypeRocket\Html\Element;
 use TypeRocket\Html\Html;
 use TypeRocket\Models\WPPost;
 use TypeRocket\Template\Component;
@@ -154,16 +155,22 @@ class Matrix extends Field implements ScriptField
         // add collapsed / contracted
         $expanded = 'tr-repeater-expanded';
         $expand_label = $controls['contract'];
+        $expand_icon = 'arrow-up-alt2';
         if(!empty($settings['contracted'])) {
             $fields_classes = ' tr-repeater-collapse';
             $expanded = 'tr-repeater-contacted';
             $expand_label = $controls['expand'];
+            $expand_icon = 'arrow-down-alt2';
         }
 
         $controls_buttons = [
-            'flip' => "<input type=\"button\" value=\"{$controls['flip']}\" class=\"tr-repeater-action-flip button button-compact tr-field-button\">",
-            'contract' => "<input type=\"button\" value=\"{$expand_label}\" data-contract=\"{$controls['contract']}\" data-expand=\"{$controls['expand']}\" class=\"tr-repeater-action-collapse button button-compact tr-field-button {$expanded}\">",
-            'clear' => "<input type=\"button\" value=\"{$controls['clear']}\" class=\"tr-repeater-action-clear button button-compact tr-field-button\">",
+            'flip' => Element::fieldControlButton($controls['flip'], 'leftright', ['class' => 'tr-repeater-action-flip button button-compact tr-field-button']),
+            'contract' => Element::fieldControlButton($expand_label, $expand_icon, [
+                'class' => "tr-repeater-action-collapse button button-compact tr-field-button {$expanded}",
+                'data-contract' => $controls['contract'],
+                'data-expand' => $controls['expand'],
+            ]),
+            'clear' => Element::fieldControlButton($controls['clear'], 'no-alt', ['class' => 'tr-repeater-action-clear button button-compact tr-field-button']),
         ];
 
         $remove_class = $this->confirmRemove ? 'tr-repeater-confirm-remove' : '';
@@ -183,12 +190,17 @@ class Matrix extends Field implements ScriptField
 
         // add it all
         $home_url = esc_url( home_url('/', is_ssl() ? 'https' : 'http') );
+        $add_button = Element::fieldControlButton($controls['add'], 'plus-alt2', [
+            'data-root' => $home_url,
+            'data-tr-group' => $group,
+            'class' => 'button button-compact tr-field-button tr-matrix-add-button',
+        ]);
         return "
 <div class='tr-matrix tr-repeater'>
 <div class='tr-matrix-controls controls'>
 {$select}
 <div>
-<input type=\"button\" value=\"{$controls['add']}\" data-root=\"{$home_url}\" data-tr-group=\"{$group}\" class=\"button button-compact tr-field-button tr-matrix-add-button\">
+{$add_button}
 </div>
 <div class=\"button-group\">
 {$controls_html}
@@ -338,11 +350,13 @@ class Matrix extends Field implements ScriptField
      */
     public static function componentTemplate($component, $group, $classes = '')
     {
+        $contract_title = __('Contract', 'typerocket-domain');
+        $remove_title = __('Remove', 'typerocket-domain');
         $group_control_list = [
-            'contract' => ['class' => 'tr-repeater-collapse tr-control-icon tr-control-icon-collapse', 'title' => __('Contract', 'typerocket-domain'), 'tabindex' => '0'],
+            'contract' => ['class' => 'tr-repeater-collapse tr-control-icon tr-control-icon-collapse', 'title' => $contract_title, 'aria-label' => $contract_title, 'tabindex' => '0', 'role' => 'button'],
             'move' => ['div', 'class' => 'move tr-control-icon tr-control-icon-move', 'title' => __('Move')],
             'clone' => null,
-            'remove' => ['class' => "tr-repeater-remove tr-control-icon tr-control-icon-remove", 'title' => __('Remove', 'typerocket-domain'), 'tabindex' => '0'],
+            'remove' => ['class' => "tr-repeater-remove tr-control-icon tr-control-icon-remove", 'title' => $remove_title, 'aria-label' => $remove_title, 'tabindex' => '0', 'role' => 'button'],
         ];
 
         $group_control_list = apply_filters('typerocket_component_item_controls', $group_control_list);

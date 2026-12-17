@@ -1,6 +1,7 @@
 <?php
 namespace TypeRocket\Elements\Fields;
 
+use TypeRocket\Html\Element;
 use TypeRocket\Html\Html;
 
 class File extends Field implements ScriptField
@@ -52,16 +53,12 @@ class File extends Field implements ScriptField
 
         $html = $generator->input( 'hidden', $name, $value, $this->getAttributes() )->getString();
         $html .= '<div class="button-group">';
-        $html .= $generator->el( 'input', [
-            'type'  => 'button',
+        $html .= Element::fieldControlButton($this->getSetting('button'), 'media-default', [
             'class' => 'tr-file-picker-button button button-compact tr-field-button',
-            'value' => $this->getSetting( 'button' ),
-            'data-type' => $this->getSetting( 'type', '' ) // https://codex.wordpress.org/Function_Reference/get_allowed_mime_types
+            'data-type' => $this->getSetting( 'type', '' ), // https://codex.wordpress.org/Function_Reference/get_allowed_mime_types
         ]);
-        $html .= $generator->el( 'input', [
-            'type'  => 'button',
+        $html .= Element::fieldControlButton($this->getSetting('clear'), 'no-alt', [
             'class' => 'tr-file-picker-clear button button-compact tr-field-button',
-            'value' => $this->getSetting( 'clear' )
         ]);
         $html .= '</div>';
         $html .= $generator->div([

@@ -5,6 +5,7 @@ use TypeRocket\Elements\BaseForm;
 use TypeRocket\Elements\Traits\ControlsSetting;
 use TypeRocket\Elements\Traits\Fieldable;
 use TypeRocket\Elements\Traits\Limits;
+use TypeRocket\Html\Element;
 use TypeRocket\Html\Html;
 use TypeRocket\Utility\Str;
 
@@ -83,18 +84,22 @@ class Repeater extends Field implements ScriptField
         // add collapsed / contracted
         $expanded = 'tr-repeater-expanded';
         $expand_label = $controls['contract'];
+        $expand_icon = 'arrow-up-alt2';
         if(!empty($settings['contracted'])) {
             $fields_classes = ' tr-repeater-collapse';
             $expanded = 'tr-repeater-contacted';
             $expand_label = $controls['expand'];
+            $expand_icon = 'arrow-down-alt2';
         }
 
         // template for repeater groups
+        $contract_title = __('Contract', 'typerocket-domain');
+        $remove_title = __('Remove', 'typerocket-domain');
         $group_control_list = [
-            'contract' => ['class' => 'tr-repeater-collapse tr-control-icon tr-control-icon-collapse', 'title' => __('Contract', 'typerocket-domain'), 'tabindex' => '0'],
+            'contract' => ['class' => 'tr-repeater-collapse tr-control-icon tr-control-icon-collapse', 'title' => $contract_title, 'aria-label' => $contract_title, 'tabindex' => '0', 'role' => 'button'],
             'move' => ['div', 'class' => 'move tr-control-icon tr-control-icon-move', 'title' => __('Move')],
             'clone' => null,
-            'remove' => ['class' => "tr-repeater-remove tr-control-icon tr-control-icon-remove", 'title' => __('Remove', 'typerocket-domain'), 'tabindex' => '0'],
+            'remove' => ['class' => "tr-repeater-remove tr-control-icon tr-control-icon-remove", 'title' => $remove_title, 'aria-label' => $remove_title, 'tabindex' => '0', 'role' => 'button'],
         ];
 
         $group_control_list = apply_filters('typerocket_repeater_item_controls', $group_control_list, $this);
@@ -124,7 +129,7 @@ class Repeater extends Field implements ScriptField
         // main controls
         $control_list = [
             'flip' => ['class' => 'tr-repeater-action-flip button button-compact tr-field-button', 'value' => $controls['flip'], 'title' => $controls['flip'] ],
-            'contract' => ['class' => "tr-repeater-action-collapse button button-compact tr-field-button {$expanded}", 'value' => $expand_label, 'title' => $controls['contract'], 'data-contract' => $controls['contract'], 'data-expand' => $controls['expand']],
+            'contract' => ['class' => "tr-repeater-action-collapse button button-compact tr-field-button {$expanded}", 'value' => $expand_label, 'title' => $expand_label, 'data-contract' => $controls['contract'], 'data-expand' => $controls['expand']],
             'clear' => ['class' => 'tr-repeater-action-clear button button-compact tr-field-button', 'value' => $controls['clear'], 'title' => $controls['clear'] ],
         ];
 
@@ -134,14 +139,16 @@ class Repeater extends Field implements ScriptField
             if($hide) { unset($control_list[$control_name]); }
         }
 
-        $controls_html = array_reduce($control_list, function($carry, $item) {
-            return $carry . Html::el('input', array_merge(['type' => 'button'], $item));
-        });
+        $control_icons = ['flip' => 'leftright', 'contract' => $expand_icon, 'clear' => 'no-alt'];
+        $controls_html = '';
+        foreach ($control_list as $control_name => $attributes) {
+            $controls_html .= Element::fieldControlButton($attributes['value'], $control_icons[$control_name], $attributes);
+        }
 
         $add_value = $num_repeaters < $this->limit ? $controls['add'] : $controls['limit'];
         $add_class = $num_repeaters < $this->limit ? '' : 'disabled';
         $add_class = $add_class . ' button button-compact tr-field-button tr-repeater-action-add-button';
-        $add_button = Html::el('input', ['type' => 'button', 'value' => $add_value, 'class' => $add_class . ' tr-repeater-action-add', 'data-add' => $controls['add'], 'data-limit' => $controls['limit']]);
+        $add_button = Element::fieldControlButton($add_value, 'plus-alt2', ['class' => $add_class . ' tr-repeater-action-add', 'data-add' => $controls['add'], 'data-limit' => $controls['limit']]);
         $html .= $this->limit < 99999 ? "<p class=\"tr-field-help-top\">{$limit} {$this->limit}</p>" : '';
         $html .= "<div class=\"controls\"><div>{$add_button}</div><div class=\"button-group\">{$controls_html}</div>{$help}{$default_null}</div>";
 
@@ -164,7 +171,7 @@ class Repeater extends Field implements ScriptField
         $append = '';
 
         if(!$this->hide['append']) {
-            $append = Html::button(['class' => $add_class . ' tr-repeater-action-add-append', 'data-add' => $controls['add'], 'data-limit' => $controls['limit']], $add_value);
+            $append = Element::fieldControlButton($add_value, 'plus-alt2', ['class' => $add_class . ' tr-repeater-action-add-append', 'data-add' => $controls['add'], 'data-limit' => $controls['limit']]);
         }
 
         // render saved data

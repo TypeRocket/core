@@ -9,7 +9,7 @@ const { __ } = wp.i18n;
             $(field).val('');
             $(button).parent().next().html('');
             let add = button.prev();
-            add.removeClass('disabled').attr('value', add.attr('data-add'))
+            tr_add_button_toggle_limit(add, false);
         }
         return false;
     };
@@ -19,7 +19,8 @@ const { __ } = wp.i18n;
         let name = $ul.attr('data-tr-name');
         let removeTitle = __('Remove Item', 'typerocket-domain');
 
-        let $el = $('<li tabindex="0" class="tr-items-list-item"><a class="move tr-control-icon tr-control-icon-move"></a><input type="'+inputType+'" name="' + name + '[]" /><a href="#remove" class="remove tr-items-list-item-remove tr-control-icon tr-control-icon-remove" title="'+removeTitle+'"></a></li>');
+        let $el = $('<li tabindex="0" class="tr-items-list-item"><a class="move tr-control-icon tr-control-icon-move"></a><input type="'+inputType+'" name="' + name + '[]" /><a href="#remove" class="remove tr-items-list-item-remove tr-control-icon tr-control-icon-remove"></a></li>');
+        $el.find('.tr-items-list-item-remove').attr({ 'title': removeTitle, 'aria-label': removeTitle });
 
         if(append) {
             $ul.append($el);

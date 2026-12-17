@@ -41,12 +41,13 @@ export function tr_max_len(el) {
     return parseInt($that.attr('maxlength')) - length;
 }
 
+export function tr_set_field_button_label($button, label) {
+    $button.attr('value', label).children('.tr-field-button-label').text(label);
+}
+
 export function tr_add_button_toggle_limit($add, hide) {
-    if(hide) {
-        $add.addClass('disabled').attr('value', $add.attr('data-limit'))
-    } else {
-        $add.removeClass('disabled').attr('value', $add.attr('data-add'))
-    }
+    $add.toggleClass('disabled', hide);
+    tr_set_field_button_label($add, $add.attr(hide ? 'data-limit' : 'data-add'));
 }
 
 export function tr_apply_repeater_callbacks($group_template) {
