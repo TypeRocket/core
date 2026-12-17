@@ -222,7 +222,8 @@ for (const scheme of env.schemes) {
         await expect(rows(grid)).toHaveCount(3);
         await undo.click();
         await expect(rows(grid)).toHaveCount(2);
-        await expect(status(grid)).toHaveText('Undid “Row 4 added.”');
+        await expect(grid.getByRole('status')).toHaveText('Undid “Row 4 added.”');
+        await expect(grid.locator('.tr-data-grid-feedback')).toHaveCSS('clip-path', 'inset(50%)');
         await redo.click();
         await expect(rows(grid)).toHaveCount(3);
         await expect(status(grid)).toHaveText('Redid “Row 4 added.”');
@@ -231,11 +232,13 @@ for (const scheme of env.schemes) {
         await added.fill('0');
         await undo.click();
         await expect(status(grid)).toHaveText('Clear the added cells before undoing this grid change.');
+        await expect(grid.locator('.tr-data-grid-feedback')).toHaveCSS('clip-path', 'none');
         await expect(added).toHaveValue('0');
         await expect(rows(grid)).toHaveCount(3);
         await added.fill('');
         await undo.click();
         await expect(rows(grid)).toHaveCount(2);
+        await expect(grid.locator('.tr-data-grid-feedback')).toHaveCSS('clip-path', 'inset(50%)');
 
         const pasteTarget = cells(rows(grid).last()).last();
         await pasteGrid(pasteTarget, '9\tNew column\n10\tNew row');
@@ -487,8 +490,8 @@ for (const scheme of env.schemes) {
         await cells(rows(grid).last()).last().fill('Front desk');
         await action(grid, 'add-row').click();
         await expect(rows(grid).last()).toHaveClass(/\btr-data-grid-result-row\b/);
-        await expect(status(grid)).toBeVisible();
-        await expect(status(grid)).toHaveText('Row 4 added.');
+        await expect(grid.getByRole('status')).toHaveText('Row 4 added.');
+        await expect(grid.locator('.tr-data-grid-feedback')).toHaveCSS('clip-path', 'inset(50%)');
         const newRow = cells(rows(grid).last());
         await expect(newRow.first()).toBeFocused();
         await expect(grid).toHaveScreenshot('data-grid-row-added-modern.png');
@@ -1097,6 +1100,7 @@ if (env.schemes.includes('modern')) {
       const other = page.locator('#tr-grid-readonly-headers .tr-data-grid');
       const wrap = grid.getByRole('button', { name: 'Wrap text' });
       const otherWrap = other.getByRole('button', { name: 'Wrap text' });
+      await expect(wrap.locator('.dashicons-editor-break')).toHaveAttribute('aria-hidden', 'true');
       const note = cells(rows(grid).first()).last();
       const noWrapNote = cells(rows(noWrapGrid).first()).last();
       const noteName = await note.getAttribute('name');
@@ -1109,7 +1113,7 @@ if (env.schemes.includes('modern')) {
       await expect(noWrapNote).toHaveAttribute('type', 'text');
       await expect(noWrapNote).toHaveValue(original);
       expect((await noWrapNote.boundingBox()).height).toBe(unwrappedHeight);
-      await expect(wrap).toHaveClass(/\bbutton-small\b/);
+      await expect(wrap).toHaveClass(/\bbutton-compact\b/);
       await expect(wrap).toHaveAttribute('aria-pressed', 'false');
       await wrap.focus();
       await wrap.press('Space');

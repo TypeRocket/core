@@ -35,6 +35,29 @@ async function saveDraft(page, title) {
   await expect(page.locator('#title')).toHaveValue(title);
 }
 
+test('keeps the import actions reachable with a preview in a short viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 440 });
+  await page.goto(FIXTURE);
+  const grid = page.locator('#tr-grid-csv-standalone .tr-data-grid');
+  const trigger = grid.locator(importSelector);
+  await trigger.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Import CSV or TSV' });
+  const replace = dialog.getByRole('button', { name: 'Replace grid' });
+
+  await expect(dialog.getByLabel('Spreadsheet file')).toBeFocused();
+  await expect(dialog).toHaveAccessibleDescription(/Preview a UTF-8 CSV or TSV file/);
+  await expect(replace).toBeDisabled();
+  await selectFile(dialog, 'stock.csv', ['Item,Quantity', '001,12', '002,8', '003,30', '004,16'].join('\n'));
+  await expect(dialog.getByRole('region', { name: 'Preview' }).getByRole('table')).toContainText('004');
+  await expect(replace).toBeEnabled();
+  await expect(replace).toBeInViewport({ ratio: 1 });
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(row(grid, 0).first()).toHaveValue('Item');
+});
+
 test('shows CSV capacity and refreshes it through grid history and import', async ({ page }) => {
   const errors = watchForErrors(page);
   await page.goto(FIXTURE);
@@ -42,12 +65,14 @@ test('shows CSV capacity and refreshes it through grid history and import', asyn
   const addRow = grid.getByRole('button', { name: 'Add row', exact: true });
   const addColumn = grid.getByRole('button', { name: 'Add column', exact: true });
   const redo = grid.getByRole('button', { name: 'Redo grid change' });
-  const history = grid.locator('[data-tr-grid-history-action="redo"] + [data-tr-grid-history-open]');
+  const undoRedo = grid.getByRole('group', { name: 'Undo and redo' });
+  const history = grid.getByRole('button', { name: 'History', exact: true });
 
   await expect(addRow).toHaveAccessibleDescription('2 of 50 rows');
   await expect(addColumn).toHaveAccessibleDescription('2 of 20 columns');
   await addRow.click();
   await addColumn.click();
+  await expect(undoRedo.getByRole('button')).toHaveCount(2);
   await expect(history).toBeEnabled();
   await expect(usage(grid, 'rows')).toHaveText('3 of 50 rows');
   await expect(usage(grid, 'columns')).toHaveText('3 of 20 columns');
@@ -57,6 +82,8 @@ test('shows CSV capacity and refreshes it through grid history and import', asyn
   await expect(usage(grid, 'columns')).toHaveText('3 of 20 columns');
   await expect(grid).toHaveScreenshot('data-grid-csv-capacity-modern.png');
 
+  const importButton = grid.getByRole('button', { name: 'Import CSV', exact: true });
+  await expect(importButton.locator('.dashicons-upload')).toHaveAttribute('aria-hidden', 'true');
   const dialog = await openImport(page, grid);
   const records = Array.from({ length: 50 }, (_, index) => `${index},Value`).join('\n');
   await selectFile(dialog, 'oversized.csv', `${records}\n50,Value`);
@@ -177,8 +204,9 @@ test('imports quoted CSV, saves revisions and stages an earlier revision for sav
   await expect(row(grid, 1).nth(0)).toHaveValue('001');
   await expect(row(grid, 1).nth(1)).toHaveValue('A, "quoted"');
 
-  const download = grid.locator('[data-tr-grid-csv-download]');
+  const download = grid.getByRole('link', { name: 'Download CSV', exact: true });
   await expect(download).toBeVisible();
+  await expect(download.locator('.dashicons-download')).toHaveAttribute('aria-hidden', 'true');
   const url = await download.getAttribute('href');
   const response = await page.request.get(url);
   expect(response.ok()).toBeTruthy();

@@ -185,9 +185,10 @@ function node(tag, text = '', className = '') {
  * @param {HTMLElement} container Dialog element that holds the preview.
  * @param {GridFileSnapshot} snapshot Grid values to preview.
  * @param {boolean} header Whether the first row contains column headings.
+ * @param {string} [label] Visible label for the import preview.
  * @returns {void}
  */
-function previewTable(container, snapshot, header) {
+function previewTable(container, snapshot, header, label = '') {
     const rows = [snapshot.columns, ...snapshot.rows];
     const summary = node('p', sprintf(
         /* translators: %1$d is the number of rows, %2$d the number of columns. */
@@ -197,6 +198,13 @@ function previewTable(container, snapshot, header) {
     ));
     const scroll = node('div', '', 'tr-data-grid-csv-preview-scroll');
     const table = node('table', '', 'widefat tr-data-grid-csv-preview-table');
+    if (label) {
+        summary.className = 'tr-data-grid-csv-preview-heading';
+        summary.prepend(node('strong', label), ' ');
+        scroll.tabIndex = 0;
+        scroll.setAttribute('role', 'region');
+        scroll.setAttribute('aria-label', label);
+    }
     for (const [rowIndex, row] of rows.slice(0, 5).entries()) {
         const line = table.insertRow();
         for (const value of row.slice(0, 6)) {
@@ -224,9 +232,10 @@ function previewTable(container, snapshot, header) {
  * @param {() => boolean} apply Handler that returns true when the dialog can close.
  * @param {() => void} open Handler to run when the dialog opens.
  * @param {() => void} close Cleanup handler to run before the dialog is removed.
+ * @param {number} [width] Preferred width in pixels.
  * @returns {HTMLButtonElement|null} Apply button, or null when the WordPress dialog is unavailable.
  */
-function openDialog(trigger, title, panel, applyLabel, apply, open, close) {
+function openDialog(trigger, title, panel, applyLabel, apply, open, close, width = 540) {
     const $ = window.jQuery;
     if (!$.fn.dialog) {
         return null;
@@ -236,7 +245,7 @@ function openDialog(trigger, title, panel, applyLabel, apply, open, close) {
     dialog.dialog({
         title,
         closeText: __('Close', 'typerocket-domain'),
-        width: Math.min(540, window.innerWidth - 32),
+        width: Math.min(width, window.innerWidth - 32),
         minWidth: 0,
         modal: true,
         draggable: false,
@@ -292,25 +301,41 @@ function setApplyDisabled(button, disabled) {
  * @returns {void}
  */
 export function openGridImport(grid, trigger, prepare, apply) {
-    const panel = node('div', '', 'tr-data-grid-csv-dialog');
-    const instructions = node('p', __('Choose a UTF-8 CSV or TSV file. Import replaces the grid in this editor. Save the form to keep the change.', 'typerocket-domain'));
-    const fileLabel = node('label', __('File', 'typerocket-domain'));
+    const panel = node('div', '', 'tr-data-grid-csv-dialog tr-data-grid-csv-import');
+    const instructions = node('p', __('Preview a UTF-8 CSV or TSV file before replacing the grid. Save the form to keep the change.', 'typerocket-domain'), 'tr-data-grid-csv-instructions');
+    const fileLabel = node('label', '', 'tr-data-grid-csv-picker');
+    const fileIcon = node('span', '', 'dashicons dashicons-media-spreadsheet');
+    fileIcon.setAttribute('aria-hidden', 'true');
+    const fileControl = node('span', '', 'tr-data-grid-csv-file');
     const file = node('input');
     file.type = 'file';
+    file.name = 'grid-file';
     file.accept = '.csv,.tsv,text/csv,text/tab-separated-values';
-    fileLabel.append(' ', file);
-    const separatorLabel = node('label', __('Separator', 'typerocket-domain'));
+    fileControl.append(node('span', __('Spreadsheet file', 'typerocket-domain')), file);
+    fileLabel.append(fileIcon, fileControl);
+    const separatorLabel = node('label', '', 'tr-data-grid-csv-separator');
     const separator = node('select');
+    separator.name = 'grid-separator';
     separator.add(new Option(__('Automatic', 'typerocket-domain'), 'auto'));
     separator.add(new Option(__('Comma (CSV)', 'typerocket-domain'), ','));
     separator.add(new Option(__('Tab (TSV)', 'typerocket-domain'), '\t'));
-    separatorLabel.append(' ', separator);
-    const controls = node('div', '', 'tr-data-grid-csv-controls');
-    controls.append(fileLabel, separatorLabel);
+    separatorLabel.append(node('span', __('Separator', 'typerocket-domain')), separator);
     const feedback = node('p', '', 'tr-data-grid-csv-feedback');
     feedback.setAttribute('role', 'status');
     const preview = node('div', '', 'tr-data-grid-csv-preview');
-    panel.append(instructions, controls, feedback, preview);
+    panel.append(instructions, fileLabel, separatorLabel, feedback, preview);
+
+    /**
+     * Announce the current import status and give errors a visible treatment.
+     *
+     * @param {string} message Status text to announce.
+     * @param {boolean} [error] Whether the message describes an error.
+     * @returns {void}
+     */
+    function showFeedback(message, error = false) {
+        feedback.toggleAttribute('data-error', error);
+        feedback.textContent = message;
+    }
 
     const limits = gridFileLimits(grid);
     let pending = 0;
@@ -322,11 +347,16 @@ export function openGridImport(grid, trigger, prepare, apply) {
         __('Replace grid', 'typerocket-domain'),
         () => {
             const error = staged && apply(staged);
-            feedback.textContent = error || '';
+            showFeedback(error || '', !!error);
             return !!staged && !error;
         },
-        () => file.focus(),
+        () => {
+            const $ = window.jQuery;
+            $(panel).dialog('widget').attr('aria-describedby', $(instructions).uniqueId().attr('id'));
+            file.focus();
+        },
         () => { pending++; },
+        640,
     );
     if (!button) {
         return;
@@ -342,20 +372,20 @@ export function openGridImport(grid, trigger, prepare, apply) {
         const selected = file.files[0];
         staged = null;
         setApplyDisabled(button, true);
-        feedback.textContent = '';
+        showFeedback('');
         preview.replaceChildren();
         if (!selected) {
             return;
         }
         if (!/\.(csv|tsv)$/i.test(selected.name)) {
-            feedback.textContent = __('Choose a file with a .csv or .tsv extension.', 'typerocket-domain');
+            showFeedback(__('Choose a file with a .csv or .tsv extension.', 'typerocket-domain'), true);
             return;
         }
         if (selected.size > limits.bytes) {
-            feedback.textContent = sprintf(__('The file exceeds the %d-byte limit.', 'typerocket-domain'), limits.bytes);
+            showFeedback(sprintf(__('The file exceeds the %d-byte limit.', 'typerocket-domain'), limits.bytes), true);
             return;
         }
-        feedback.textContent = __('Reading file…', 'typerocket-domain');
+        showFeedback(__('Reading file…', 'typerocket-domain'));
         try {
             const bytes = await selected.arrayBuffer();
             if (request !== pending) {
@@ -374,11 +404,11 @@ export function openGridImport(grid, trigger, prepare, apply) {
             }
             staged = result.snapshot;
             setApplyDisabled(button, false);
-            feedback.textContent = __('File ready to import.', 'typerocket-domain');
-            previewTable(preview, staged, grid.dataset.trGridHeaderRow === 'true');
+            showFeedback(__('File ready to import.', 'typerocket-domain'));
+            previewTable(preview, staged, grid.dataset.trGridHeaderRow === 'true', __('Preview', 'typerocket-domain'));
         } catch (error) {
             if (request === pending) {
-                feedback.textContent = error.message || __('The file could not be read.', 'typerocket-domain');
+                showFeedback(error.message || __('The file could not be read.', 'typerocket-domain'), true);
             }
         }
     }

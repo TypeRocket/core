@@ -318,7 +318,7 @@ class DataGrid extends Field
             wp_enqueue_style('wp-jquery-ui-dialog');
         }
         if ($canImport) {
-            array_unshift($csvControls, $this->csvButton('import', __('Import CSV', 'typerocket-domain')));
+            array_unshift($csvControls, $this->csvButton('import', __('Import CSV', 'typerocket-domain'), 'upload'));
         }
         /* translators: %s is the column letter, such as A or AA. */
         $headingLabel = __('Column %s heading', 'typerocket-domain');
@@ -518,7 +518,7 @@ class DataGrid extends Field
         $table = Html::table(['class' => 'widefat', 'aria-label' => $this->getLabel()], [Html::thead($headings), $body]);
         $toolbar = Html::div(['class' => 'tr-data-grid-toolbar'], [
             ...array_values($addControls),
-            Html::div(['class' => 'tr-data-grid-feedback'],
+            Html::div(['class' => 'tr-data-grid-feedback tr-sr-only'],
                 Html::div(['class' => 'tr-data-grid-status', 'role' => 'status', 'aria-atomic' => 'true'])),
         ]);
 
@@ -537,11 +537,11 @@ class DataGrid extends Field
         $actions = [];
         if($this->getSetting('wrap_text_enabled', true)) {
             $actions[] = Html::button([
-                'class' => 'button button-small',
+                'class' => 'button button-compact',
                 'type' => 'button',
                 'data-tr-grid-wrap-toggle' => 'true',
                 'aria-pressed' => 'false',
-            ], esc_html__('Wrap text', 'typerocket-domain'));
+            ], [$this->icon('editor-break'), esc_html__('Wrap text', 'typerocket-domain')]);
         }
 
         $history = '';
@@ -549,22 +549,22 @@ class DataGrid extends Field
             wp_enqueue_script('jquery-ui-dialog');
             wp_enqueue_style('wp-jquery-ui-dialog');
             $actions[] = Html::div([
-                'class' => 'button-group button-small',
+                'class' => 'button-group',
                 'role' => 'group',
-                'aria-label' => __('Grid history controls', 'typerocket-domain'),
+                'aria-label' => __('Undo and redo', 'typerocket-domain'),
             ], [
                 $this->historyButton('undo', __('Undo grid change', 'typerocket-domain')),
                 $this->historyButton('redo', __('Redo grid change', 'typerocket-domain')),
-                Html::button([
-                    'class' => 'button tr-data-grid-history-open',
-                    'type' => 'button',
-                    'data-tr-grid-history-open' => 'true',
-                    'aria-label' => __('History', 'typerocket-domain'),
-                    'aria-haspopup' => 'dialog',
-                    'title' => __('Grid history', 'typerocket-domain'),
-                    'hidden' => 'hidden',
-                ], $this->icon('backup')),
             ]);
+            $actions[] = Html::button([
+                'class' => 'button button-compact tr-data-grid-history-open',
+                'type' => 'button',
+                'data-tr-grid-history-open' => 'true',
+                'aria-label' => __('History', 'typerocket-domain'),
+                'aria-haspopup' => 'dialog',
+                'title' => __('Grid history', 'typerocket-domain'),
+                'hidden' => 'hidden',
+            ], $this->icon('backup'));
             $history = Html::div([
                 'class' => 'tr-data-grid-history',
                 'data-tr-grid-history-title' => __('Grid history', 'typerocket-domain'),
@@ -607,7 +607,7 @@ class DataGrid extends Field
     protected function historyButton(string $action, string $label): Html
     {
         return Html::button([
-            'class' => 'button',
+            'class' => 'button button-compact',
             'type' => 'button',
             'data-tr-grid-history-action' => $action,
             'aria-label' => $label,
@@ -765,8 +765,8 @@ class DataGrid extends Field
         if (is_string($state['file']) && has_action('admin_post_' . DataGridCsvDownload::ACTION)) {
             $grant = DataGridCsv::issueRead($state['context'], $state['record'], $state['path'], $state['file'],
                 $revisions, $csvRows, $csvColumns);
-            $controls[] = Html::a(esc_html__('Download CSV', 'typerocket-domain'), DataGridCsvDownload::url($grant), [
-                'class' => 'button button-small',
+            $controls[] = Html::a([$this->icon('download'), esc_html__('Download CSV', 'typerocket-domain')], DataGridCsvDownload::url($grant), [
+                'class' => 'button button-compact',
                 'data-tr-grid-csv-download' => 'true',
             ]);
             if (!$locked) {
@@ -776,7 +776,7 @@ class DataGrid extends Field
                         'date' => $revision['created_at'],
                         'url' => DataGridCsvDownload::url($grant, $revision['id'], true),
                     ], $saved));
-                    $controls[] = $this->csvButton('revisions', __('Revisions', 'typerocket-domain'));
+                    $controls[] = $this->csvButton('revisions', __('Revisions', 'typerocket-domain'), 'clock');
                 }
             }
         }
@@ -789,16 +789,17 @@ class DataGrid extends Field
      *
      * @param string $action Dialog action used by the browser event handler.
      * @param string $label Translated text shown on the button.
+     * @param string $icon Dashicon name shown beside the label.
      * @return Html The action button.
      */
-    private function csvButton(string $action, string $label): Html
+    private function csvButton(string $action, string $label, string $icon): Html
     {
         return Html::button([
             'type' => 'button',
-            'class' => 'button button-small',
+            'class' => 'button button-compact',
             'aria-haspopup' => 'dialog',
             'data-tr-grid-csv-' . $action => 'true',
-        ], esc_html($label));
+        ], [$this->icon($icon), esc_html($label)]);
     }
 
     /**

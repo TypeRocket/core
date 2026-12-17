@@ -579,7 +579,7 @@ function applyFileGrid(grid, snapshot, message) {
     refreshGrid(grid);
     initializeGridHistory(grid);
     clearGridResult(grid);
-    announceGridChange(grid, message);
+    announceGridChange(grid, message, true);
     const control = elements.filePayload ?? grid.querySelector(editableCellSelector);
     control?.dispatchEvent(new Event('change', { bubbles: true }));
     return null;
@@ -611,8 +611,11 @@ function addColumn(columns, rows, index = columns.length) {
     }
 }
 
-function announceGridChange(grid, message) {
-    grid.querySelector('.tr-data-grid-status').textContent = message;
+function announceGridChange(grid, message, visible = false) {
+    const status = grid.querySelector('.tr-data-grid-status');
+    // Keep the live region available while routine feedback stays out of the toolbar layout.
+    status.parentElement.classList.toggle('tr-sr-only', !visible);
+    status.textContent = message;
 }
 
 function gridBand({ columns, rows }, axis, index) {
@@ -646,7 +649,7 @@ function clearGridResult(grid) {
     }
 }
 
-function showGridResult(grid, elements, positions, message) {
+function showGridResult(grid, elements, positions, message, visible = false) {
     clearGridResult(grid);
     for (const [axis, index] of positions) {
         const marker = axis === 'rows' ? 'tr-data-grid-result-row' : 'tr-data-grid-result-column';
@@ -655,7 +658,7 @@ function showGridResult(grid, elements, positions, message) {
         }
     }
     resultTimers.set(grid, setTimeout(() => clearGridResult(grid), 1800));
-    announceGridChange(grid, message);
+    announceGridChange(grid, message, visible);
 }
 
 function addedGridItems(axis, first, last = first) {
@@ -996,7 +999,7 @@ function replayGridHistory(grid, button) {
         for (const change of entry.changes) {
             const blocker = change.action === 'add' ? bandUndoBlocker(elements, change) : '';
             if (blocker) {
-                announceGridChange(grid, blocker);
+                announceGridChange(grid, blocker, true);
                 return;
             }
         }
@@ -1052,7 +1055,7 @@ function insertItem(grid, elements, axis, index, source = null) {
         return;
     }
     if (elements.filePayload && !fitsFileGrid(grid, rows.length + Number(axis === 'rows'), columns.length + Number(axis === 'columns'))) {
-        announceGridChange(grid, __('The grid has reached its size limit.', 'typerocket-domain'));
+        announceGridChange(grid, __('The grid has reached its size limit.', 'typerocket-domain'), true);
         return;
     }
     let destination;
@@ -1591,7 +1594,7 @@ jQuery(function($) {
         const nextWidth = allowAdd.columns ? Math.max(columns.length, columnIndex + width) : columns.length;
         const nextHeight = Math.max(rows.length, rowIndex + incomingRows.length);
         if (elements.filePayload && !fitsFileGrid(grid, nextHeight, nextWidth)) {
-            announceGridChange(grid, __('The pasted range would exceed the grid’s size limits.', 'typerocket-domain'));
+            announceGridChange(grid, __('The pasted range would exceed the grid’s size limits.', 'typerocket-domain'), true);
             return;
         }
 
@@ -1636,14 +1639,15 @@ jQuery(function($) {
         if (changes.length) {
             recordGridChange(grid, changes, messages.join(' '));
         }
-        if (incomingRows.length < values.length || columnIndex + width > columns.length) {
+        const clipped = incomingRows.length < values.length || columnIndex + width > columns.length;
+        if (clipped) {
             messages.push(__('Pasted cells outside the grid were skipped.', 'typerocket-domain'));
         }
         if (positions.length) {
-            showGridResult(grid, elements, positions, messages.join(' '));
-        } else if (messages.length) {
+            showGridResult(grid, elements, positions, messages.join(' '), clipped);
+        } else if (clipped) {
             clearGridResult(grid);
-            announceGridChange(grid, messages.join(' '));
+            announceGridChange(grid, messages.join(' '), true);
         }
     });
 });
