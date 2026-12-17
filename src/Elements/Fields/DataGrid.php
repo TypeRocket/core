@@ -2,10 +2,17 @@
 namespace TypeRocket\Elements\Fields;
 
 use TypeRocket\Core\Config;
+use TypeRocket\Exceptions\ModelException;
 use TypeRocket\Html\Html;
+use TypeRocket\Http\DataGridCsvDownload;
+use TypeRocket\Utility\DataGridCsv;
+use TypeRocket\Utility\DataGridCsvContext;
 use TypeRocket\Utility\DataGridValues;
 use TypeRocket\Utility\Money;
 
+/**
+ * Editable grid with optional private CSV storage and saved revisions.
+ */
 class DataGrid extends Field
 {
     protected function init()
@@ -133,13 +140,111 @@ class DataGrid extends Field
         return $this->setSetting('wrap_text_enabled', $enabled);
     }
 
+    /**
+     * Enable the private CSV editor for this field.
+     *
+     * A registered WordPress context binds automatically. Use setCsvContext() when the
+     * application provides its own record context and save hook.
+     *
+     * @param string|null $filename Readable filename label. Null derives a label from the record and field.
+     * @param int|null $revisions Number of previous versions to keep. Null uses the config default and zero disables revisions.
+     * @return $this
+     */
+    public function storeAsCsv(?string $filename = null, ?int $revisions = null): static
+    {
+        return $this->setSetting('csv_storage', ['filename' => $filename, 'revisions' => $revisions]);
+    }
+
+    /**
+     * Offer CSV or TSV import while keeping the field's storage configuration.
+     *
+     * Imports are enabled by default for file-backed grids and opt-in for metadata grids.
+     *
+     * @param bool $enabled Whether an editable grid offers the import dialog.
+     * @return $this
+     */
+    public function setCsvImportEnabled(bool $enabled = true): static
+    {
+        return $this->setSetting('csv_import_enabled', $enabled);
+    }
+
+    /**
+     * Override the site's row and column limits for CSV storage and imports.
+     *
+     * The editor displays at least two rows, including the first displayed row.
+     *
+     * @param int|null $rows Maximum displayed rows. Null uses the site default.
+     * @param int|null $columns Maximum columns. Null uses the site default.
+     * @return $this
+     */
+    public function setCsvLimits(?int $rows = null, ?int $columns = null): static
+    {
+        return $this->setSetting('csv_limits', compact('rows', 'columns'));
+    }
+
+    /**
+     * Bind the grid to an application-registered context and its owning record.
+     *
+     * @param string $context Name registered with DataGridCsv::registerContext().
+     * @param string|int $record Stable record key used by the context resolver.
+     * @return $this
+     */
+    public function setCsvContext(string $context, string|int $record): static
+    {
+        return $this->setSetting('csv_context', [$context, $record]);
+    }
+
+    /**
+     * Read the current value, loading the parsed matrix from disk for a saved CSV grid.
+     *
+     * @param bool $cast_skip_null Preserve null when reading an array-backed value.
+     * @return mixed The field value, including any column types available for a saved CSV.
+     * @throws ModelException If the application context is missing or denies access.
+     * @throws \RuntimeException If the configured CSV storage or file cannot be read.
+     */
+    public function getValue($cast_skip_null = false)
+    {
+        $csv = $this->getSetting('csv_storage');
+        if (!is_array($csv)) {
+            return parent::getValue($cast_skip_null);
+        }
+
+        return $this->getCsvState($csv)['grid'];
+    }
+
+    /**
+     * Render the grid and its enabled controls.
+     *
+     * CSV grids submit a signed claim and compact payload under a separate form prefix.
+     * If a saved CSV is unavailable for editing, render the storage notice.
+     *
+     * @return string Field markup, or an empty string when the field is hidden.
+     */
     public function getString()
     {
         if(!$this->canDisplay()) {
             return '';
         }
 
-        [$columns, $rows, $types] = $this->getGrid();
+        $csv = $this->getSetting('csv_storage');
+        $csvState = null;
+        if (is_array($csv)) {
+            try {
+                $csvState = $this->getCsvState($csv);
+                [$columns, $rows, $types] = $this->formatGrid($csvState['grid'], min(2, $csvState['limits']['columns']));
+                foreach ([$columns, ...$rows] as $row) {
+                    foreach ($row as $cell) {
+                        if (is_string($cell) && strpbrk($cell, "\r\n") !== false) {
+                            throw new ModelException(__('The CSV contains multiline cells. Download it to review the original values.', 'typerocket-domain'));
+                        }
+                    }
+                }
+            } catch (ModelException|\RuntimeException $error) {
+                return $this->csvError($error, $csv);
+            }
+        } else {
+            [$columns, $rows, $types] = $this->getGrid();
+        }
         $name = $this->getNameAttributeString();
         $attributes = $this->getAttributes();
         $inputAttributes = array_filter(
@@ -149,7 +254,7 @@ class DataGrid extends Field
         $locked = !empty($inputAttributes);
         $disabled = isset($inputAttributes['disabled']);
         $typed = $types !== null;
-        $validateOnSave = !$disabled && Config::get('fields.data_grid.validate_on_save', false);
+        $validateOnSave = !$csvState && !$disabled && Config::get('fields.data_grid.validate_on_save', false);
         $currencies = Money::make()->currencies();
         unset($attributes['disabled'], $attributes['readonly']);
 
@@ -169,15 +274,52 @@ class DataGrid extends Field
         $showRowIndex = $this->getSetting('show_row_index', true);
         $showColumnIndex = $this->getSetting('show_column_index', true);
         $constraints = $validateOnSave ? DataGridValues::signConstraints(
-            headerRow: $headerRow,
-            headings: $headerRowReadOnly ? $columns : null,
-            rowLimit: $allowAddRows ? null : count($rows),
-            columnLimit: $allowAddColumns ? null : count($columns),
-            rowHeadings: $rowHeadings,
-            rowMinimum: $allowRemoveRows ? null : count($rows),
-            columnMinimum: $allowRemoveColumns ? null : count($columns),
-            structureLocked: $structureLocked
+            $headerRow,
+            $headerRowReadOnly ? $columns : null,
+            $allowAddRows ? null : count($rows),
+            $allowAddColumns ? null : count($columns),
+            $rowHeadings,
+            $allowRemoveRows ? null : count($rows),
+            $allowRemoveColumns ? null : count($columns),
+            $structureLocked
         ) : null;
+        $csvControls = $csvInputs = [];
+        $canImport = !$locked && $this->getSetting('csv_import_enabled', $csvState !== null);
+        if ($csvState || $canImport) {
+            $overrides = $this->getSetting('csv_limits');
+            $limits = $csvState['limits'] ?? DataGridCsv::limits($overrides['rows'] ?? null, $overrides['columns'] ?? null);
+            $attributes += [
+                'data-tr-grid-csv-max-bytes' => $limits['bytes'],
+                'data-tr-grid-csv-max-rows' => $limits['rows'],
+                'data-tr-grid-csv-max-columns' => $limits['columns'],
+            ];
+        }
+        if ($csvState) {
+            try {
+                [$csvAttributes, $csvControls, $csvInputs] = $this->csvControls($csv, $csvState, [
+                    'headerRow' => $headerRow,
+                    'headings' => $headerRowReadOnly ? $columns : null,
+                    'rowHeadings' => $rowHeadings,
+                    'rowLimit' => $allowAddRows ? null : count($rows),
+                    'columnLimit' => $allowAddColumns ? null : count($columns),
+                    'rowMinimum' => $allowRemoveRows ? null : count($rows),
+                    'columnMinimum' => $allowRemoveColumns ? null : count($columns),
+                    'structureLocked' => $structureLocked,
+                    'editable' => !$locked,
+                    'initialHeadings' => $headerRow && !$csvState['file'] && empty($csvState['reference']['columns']) ? $columns : null,
+                ], $locked, $disabled);
+                $attributes += $csvAttributes;
+            } catch (ModelException|\RuntimeException $error) {
+                return $this->csvError($error, $csv);
+            }
+        }
+        if ($canImport || isset($attributes['data-tr-grid-csv-revisions'])) {
+            wp_enqueue_script('jquery-ui-dialog');
+            wp_enqueue_style('wp-jquery-ui-dialog');
+        }
+        if ($canImport) {
+            array_unshift($csvControls, $this->csvButton('import', __('Import CSV', 'typerocket-domain')));
+        }
         /* translators: %s is the column letter, such as A or AA. */
         $headingLabel = __('Column %s heading', 'typerocket-domain');
         /* translators: %1$d is the row number, %2$s is the column letter. */
@@ -271,7 +413,7 @@ class DataGrid extends Field
                     $this->action('duplicate-column', $duplicate, $locked || $pinned || !$allowAddColumns, 'admin-page'),
                 ]),
                 $this->columnTypeControl(
-                    $typed && !$disabled ? $name . '[column_types][]' : null,
+                    $typed && !$disabled && !$csvState ? $name . '[column_types][]' : null,
                     $types[$index] ?? 'text',
                     $currencies,
                     $disabled
@@ -318,6 +460,9 @@ class DataGrid extends Field
                 $this->divider('row', $insertBelow, $locked || !$showRowIndex || !$allowAddRows || $rowIndex === $lastRow),
             ]));
             $rowName = $rowIndex === 0 ? $name . '[columns][]' : $name . '[rows][' . ($rowIndex - 1) . '][]';
+            if ($csvState) {
+                $rowName = '';
+            }
             $isColumnHeader = $headerRow && $rowIndex === 0;
             foreach($letters as $columnIndex => $letter) {
                 $readOnly = !$disabled && ($locked || $pinned || ($headerColumnReadOnly && $columnIndex === 0));
@@ -357,24 +502,24 @@ class DataGrid extends Field
         }
 
         $hasHistory = !$locked && !$structureLocked && ($allowAddRows || $allowAddColumns || $showRowIndex || $showColumnIndex);
-        $feedback = [Html::div(['class' => 'tr-data-grid-status', 'role' => 'status', 'aria-atomic' => 'true'])];
-        if($hasHistory) {
-            $feedback[] = Html::button([
-                'class' => 'button-link tr-data-grid-history-open',
-                'type' => 'button',
-                'data-tr-grid-history-open' => 'true',
-                'aria-label' => __('History', 'typerocket-domain'),
-                'aria-haspopup' => 'dialog',
-                'title' => __('Grid history', 'typerocket-domain'),
-                'hidden' => 'hidden',
-            ], $this->icon('backup'));
+        $addControls = [
+            'rows' => $this->action('add-row', __('Add row', 'typerocket-domain'), $locked || !$allowAddRows),
+            'columns' => $this->action('add-column', __('Add column', 'typerocket-domain'), $locked || !$allowAddColumns),
+        ];
+        if($csvState) {
+            foreach($addControls as $axis => $button) {
+                $addControls[$axis] = Html::div(['class' => 'tr-data-grid-add'], [
+                    $button,
+                    Html::span(['class' => 'tr-data-grid-usage', 'data-tr-grid-usage' => $axis]),
+                ]);
+            }
         }
 
         $table = Html::table(['class' => 'widefat', 'aria-label' => $this->getLabel()], [Html::thead($headings), $body]);
         $toolbar = Html::div(['class' => 'tr-data-grid-toolbar'], [
-            $this->action('add-row', __('Add row', 'typerocket-domain'), $locked || !$allowAddRows),
-            $this->action('add-column', __('Add column', 'typerocket-domain'), $locked || !$allowAddColumns),
-            Html::div(['class' => 'tr-data-grid-feedback'], $feedback),
+            ...array_values($addControls),
+            Html::div(['class' => 'tr-data-grid-feedback'],
+                Html::div(['class' => 'tr-data-grid-status', 'role' => 'status', 'aria-atomic' => 'true'])),
         ]);
 
         $schema = [
@@ -406,10 +551,19 @@ class DataGrid extends Field
             $actions[] = Html::div([
                 'class' => 'button-group button-small',
                 'role' => 'group',
-                'aria-label' => __('Undo and redo grid changes', 'typerocket-domain'),
+                'aria-label' => __('Grid history controls', 'typerocket-domain'),
             ], [
                 $this->historyButton('undo', __('Undo grid change', 'typerocket-domain')),
                 $this->historyButton('redo', __('Redo grid change', 'typerocket-domain')),
+                Html::button([
+                    'class' => 'button tr-data-grid-history-open',
+                    'type' => 'button',
+                    'data-tr-grid-history-open' => 'true',
+                    'aria-label' => __('History', 'typerocket-domain'),
+                    'aria-haspopup' => 'dialog',
+                    'title' => __('Grid history', 'typerocket-domain'),
+                    'hidden' => 'hidden',
+                ], $this->icon('backup')),
             ]);
             $history = Html::div([
                 'class' => 'tr-data-grid-history',
@@ -430,6 +584,7 @@ class DataGrid extends Field
             ]);
         }
 
+        $actions = [...$actions, ...$csvControls];
         $actionBar = $actions ? Html::div([
             'class' => 'tr-data-grid-action-bar',
             'role' => 'group',
@@ -442,6 +597,7 @@ class DataGrid extends Field
             Html::div(['class' => 'tr-data-grid-scroll'], $table),
             Html::el('input', $schema),
             $constraintsInput,
+            ...$csvInputs,
             $toolbar,
             Html::div(['class' => 'tr-data-grid-error-summary', 'aria-live' => 'polite', 'aria-atomic' => 'true']),
             $history,
@@ -470,17 +626,35 @@ class DataGrid extends Field
         return $letters;
     }
 
+    /**
+     * Prepare the field value and column types for rendering.
+     *
+     * @return array{list<mixed>, list<list<mixed>>, list<string>|null} First row, remaining rows, and optional column types.
+     * @throws ModelException If a CSV grid lacks an authorized context.
+     * @throws \RuntimeException If a CSV file cannot be read.
+     */
     protected function getGrid(): array
     {
         $value = $this->getValue();
-        $value = is_array($value) ? $value : [];
+        return $this->formatGrid(is_array($value) ? $value : []);
+    }
+
+    /**
+     * Format a saved grid for display while preserving cells from ragged rows.
+     *
+     * @param array $value Grid data from the model or CSV store, or an empty array for field defaults.
+     * @param int $defaultColumnCount Number of blank columns when no starting headings are configured.
+     * @return array{list<mixed>, list<list<mixed>>, list<string>|null} First row, remaining rows, and optional column types.
+     */
+    private function formatGrid(array $value, int $defaultColumnCount = 2): array
+    {
         $columns = $value['columns'] ?? null;
         $rows = $value['rows'] ?? [];
         $types = is_array($value['column_types'] ?? null) ? array_values($value['column_types']) : null;
 
         if(!is_array($columns) || !$columns) {
             $defaults = $this->getSetting('columns');
-            $defaults = is_array($defaults) && $defaults ? $defaults : ['', ''];
+            $defaults = is_array($defaults) && $defaults ? $defaults : array_fill(0, $defaultColumnCount, '');
             $columns = array_map(static fn($column) => is_array($column) ? ($column['title'] ?? '') : $column, array_values($defaults));
             if(!$rows && $types === null) {
                 $defaultTypes = array_map(fn($column) => is_array($column) ? $this->columnType($column) : 'text', array_values($defaults));
@@ -505,6 +679,166 @@ class DataGrid extends Field
         }
 
         return [array_pad($columns, $columnCount, ''), $rows ?: [[]], $types];
+    }
+
+    /**
+     * Resolve the field's explicit context or its registered WordPress binding.
+     *
+     * @param string $path Full dot-delimited field path, including Repeater keys.
+     * @return array{string, string|int}|null Context name and record ID if available.
+     */
+    private function getCsvBinding(string $path): ?array
+    {
+        return $this->getSetting('csv_context') ?: DataGridCsvContext::binding($this->getForm()?->getModel(), $path);
+    }
+
+    /**
+     * Resolve the saved locator and current file version for this field placement.
+     *
+     * @param array{filename?: string|null, revisions?: int|null} $settings CSV storage settings.
+     * @return array{context: string, record: string|int, path: string, reference: array, file: mixed,
+     *     grid: array, version: string|null, hash?: string, csvRows: int|null, csvColumns: int|null,
+     *     limits: array{bytes: int, rows: int, columns: int}}
+     * @throws ModelException If the application context is missing or denies access.
+     * @throws \RuntimeException If the private file cannot be read as grid data.
+     */
+    private function getCsvState(array $settings): array
+    {
+        $path = $this->getDots();
+        $binding = $this->getCsvBinding($path);
+        if (!$binding) {
+            throw new ModelException(__('Set an application CSV context for this Data Grid.', 'typerocket-domain'));
+        }
+
+        [$context, $record] = $binding;
+        $reference = DataGridCsv::reference($context, $record, $path);
+        $reference = is_array($reference) ? $reference : [];
+        $file = $reference[DataGridCsv::LOCATOR] ?? null;
+        $overrides = $this->getSetting('csv_limits');
+        $csvRows = $overrides['rows'] ?? null;
+        $csvColumns = $overrides['columns'] ?? null;
+        $limits = DataGridCsv::limits($csvRows, $csvColumns);
+        $state = ['grid' => $reference, 'version' => null];
+        if (is_string($file)) {
+            $state = DataGridCsv::store($settings['revisions'] ?? null, $csvRows, $csvColumns)->load($file);
+        }
+
+        return $state + compact('context', 'record', 'path', 'reference', 'file', 'csvRows', 'csvColumns', 'limits');
+    }
+
+    /**
+     * Build CSV editor attributes, toolbar controls, and hidden form inputs.
+     *
+     * @param array{filename?: string|null, revisions?: int|null} $settings CSV storage settings.
+     * @param array $state Saved reference, file version, and field context from getCsvState().
+     * @param array<string, mixed> $constraints Form restrictions to sign into the save claim.
+     * @param bool $locked Whether the editor allows changes to this grid.
+     * @param bool $disabled Whether to disable the hidden submission inputs.
+     * @return array{array<string, int|string|false>, list<Html>, list<Html>} Attributes, toolbar controls, and hidden inputs.
+     * @throws ModelException If the context cannot issue a valid save or read grant.
+     * @throws \RuntimeException If saved revisions cannot be read from private storage.
+     */
+    private function csvControls(array $settings, array $state, array $constraints, bool $locked, bool $disabled): array
+    {
+        $revisions = $settings['revisions'] ?? null;
+        $filename = $settings['filename'] ?? null;
+        $csvRows = $state['csvRows'];
+        $csvColumns = $state['csvColumns'];
+        $claim = DataGridCsv::issue($state['context'], $state['record'], $state['path'], $state['reference'],
+            $state['version'], $filename, $revisions, $constraints + compact('csvRows', 'csvColumns'));
+        $attributes = ['data-tr-grid-csv' => 'true'];
+        $name = DataGridCsv::PREFIX . $this->getBrackets();
+        $inputAttributes = $disabled ? ['disabled' => 'disabled'] : [];
+        $inputs = [
+            Html::input('hidden', $name . '[' . DataGridCsv::CLAIM . ']', $claim,
+                ['class' => 'tr-data-grid-csv-claim'] + $inputAttributes),
+            Html::input('hidden', $name . '[' . DataGridCsv::PAYLOAD . ']', '',
+                ['class' => 'tr-data-grid-csv-value'] + $inputAttributes),
+        ];
+        if (DataGridCsvContext::binding($this->getForm()?->getModel(), $state['path'])
+            === [$state['context'], (string) $state['record']]) {
+            $root = explode('.', $state['path'], 2)[0];
+            $marker = $this->getPrefix() . '[' . $root . '][' . DataGridCsv::LOCATOR . ']';
+            $inputs[] = Html::input('hidden', $marker, '', $inputAttributes);
+        }
+        $controls = [];
+        if (is_string($state['file']) && has_action('admin_post_' . DataGridCsvDownload::ACTION)) {
+            $grant = DataGridCsv::issueRead($state['context'], $state['record'], $state['path'], $state['file'],
+                $revisions, $csvRows, $csvColumns);
+            $controls[] = Html::a(esc_html__('Download CSV', 'typerocket-domain'), DataGridCsvDownload::url($grant), [
+                'class' => 'button button-small',
+                'data-tr-grid-csv-download' => 'true',
+            ]);
+            if (!$locked) {
+                $saved = DataGridCsv::store($revisions, $csvRows, $csvColumns)->revisions($state['file']);
+                if ($saved) {
+                    $attributes['data-tr-grid-csv-revisions'] = wp_json_encode(array_map(static fn (array $revision): array => [
+                        'date' => $revision['created_at'],
+                        'url' => DataGridCsvDownload::url($grant, $revision['id'], true),
+                    ], $saved));
+                    $controls[] = $this->csvButton('revisions', __('Revisions', 'typerocket-domain'));
+                }
+            }
+        }
+
+        return [$attributes, $controls, $inputs];
+    }
+
+    /**
+     * Create a toolbar button that opens a CSV editor dialog.
+     *
+     * @param string $action Dialog action used by the browser event handler.
+     * @param string $label Translated text shown on the button.
+     * @return Html The action button.
+     */
+    private function csvButton(string $action, string $label): Html
+    {
+        return Html::button([
+            'type' => 'button',
+            'class' => 'button button-small',
+            'aria-haspopup' => 'dialog',
+            'data-tr-grid-csv-' . $action => 'true',
+        ], esc_html($label));
+    }
+
+    /**
+     * Render a storage error and preserve the saved locator during sibling field saves.
+     *
+     * A still-authorized editor can download the raw file when the app has registered the endpoint.
+     *
+     * @param \Exception $error The error encountered while loading or rendering CSV data.
+     * @param array{filename?: string|null, revisions?: int|null} $settings CSV storage settings.
+     * @return string Notice markup with a preservation claim and download link when available.
+     */
+    private function csvError(\Exception $error, array $settings): string
+    {
+        $notice = (string) Html::p(['class' => 'notice notice-error', 'role' => 'alert'], esc_html($error->getMessage()));
+        $path = $this->getDots();
+        $binding = $this->getCsvBinding($path);
+        if (!$binding || str_contains($path, '{{')) {
+            return $notice;
+        }
+
+        [$context, $record] = $binding;
+        try {
+            // A failed read must leave the locator in place if the editor saves a sibling field.
+            $reference = DataGridCsv::reference($context, $record, $path);
+            if (is_array($reference) && isset($reference[DataGridCsv::LOCATOR])) {
+                $claim = DataGridCsv::issue($context, $record, $path, $reference, null, $settings['filename'] ?? null,
+                    $settings['revisions'] ?? null, ['editable' => false]);
+                $name = DataGridCsv::PREFIX . $this->getBrackets();
+                $notice .= Html::input('hidden', $name . '[' . DataGridCsv::CLAIM . ']', $claim);
+                if (has_action('admin_post_' . DataGridCsvDownload::ACTION)) {
+                    $grant = DataGridCsv::issueRead($context, $record, $path, $reference[DataGridCsv::LOCATOR], $settings['revisions'] ?? null);
+                    $notice .= Html::a(esc_html__('Download CSV', 'typerocket-domain'), DataGridCsvDownload::url($grant),
+                        ['class' => 'button button-small']);
+                }
+            }
+        } catch (ModelException|\RuntimeException) {
+            // The original notice describes the condition that made this field unavailable.
+        }
+
+        return $notice;
     }
 
     protected function columnType(mixed $definition): string

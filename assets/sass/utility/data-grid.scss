@@ -44,6 +44,15 @@
       line-height: 1;
       vertical-align: middle;
     }
+
+    .button-group > .tr-data-grid-history-open[hidden] {
+      display: none;
+    }
+
+    .button-group > .button:has(+ .tr-data-grid-history-open[hidden]) {
+      border-start-end-radius: 2px;
+      border-end-end-radius: 2px;
+    }
   }
 
   .widefat {
@@ -644,6 +653,19 @@
       }
     }
 
+    .tr-data-grid-add {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tr-data-grid-usage {
+      color: #50575e;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
     .tr-data-grid-feedback {
       display: flex;
       flex: 1 1 9rem;
@@ -659,21 +681,6 @@
       font-size: 12px;
       line-height: 1.4;
       overflow-wrap: anywhere;
-    }
-
-    .tr-data-grid-history-open:not([hidden]) {
-      display: inline-grid;
-      flex: none;
-      place-items: center;
-      inline-size: 26px;
-      block-size: 26px;
-      text-decoration: none;
-
-      .dashicons {
-        inline-size: 16px;
-        block-size: 16px;
-        font-size: 16px;
-      }
     }
   }
 
@@ -711,11 +718,6 @@
 
     .tr-data-grid-type-control select {
       min-height: 44px;
-    }
-
-    .tr-data-grid-toolbar .tr-data-grid-history-open:not([hidden]) {
-      inline-size: 44px;
-      block-size: 44px;
     }
   }
 
@@ -866,5 +868,62 @@
   .tr-data-grid-history-error:not(:empty) {
     margin-block-start: 10px;
     color: #b32d2e;
+  }
+}
+
+.tr-data-grid-csv-dialog {
+  .tr-data-grid-csv-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+
+    label {
+      display: grid;
+      align-content: start;
+      gap: 4px;
+      min-inline-size: 0;
+    }
+
+    input {
+      max-inline-size: 100%;
+    }
+  }
+
+  .tr-data-grid-csv-feedback:empty {
+    display: none;
+  }
+
+  .tr-data-grid-csv-preview-scroll {
+    overflow-x: auto;
+  }
+
+  .tr-data-grid-csv-preview-table {
+    th,
+    td {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+  }
+
+  .tr-data-grid-csv-revisions {
+    max-block-size: 11rem;
+    overflow: auto;
+    padding: 2px;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    button[aria-pressed='true'] {
+      background-color: #f0f6fc;
+    }
+
+    .dashicons {
+      inline-size: 16px;
+      block-size: 16px;
+      font-size: 16px;
+    }
   }
 }

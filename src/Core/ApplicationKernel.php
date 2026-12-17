@@ -195,4 +195,19 @@ namespace
     {
         ApplicationKernel::autoloadPsr4(...func_get_args());
     }
+
+    /**
+     * Register a Data Grid CSV context on typerocket_loaded.
+     *
+     * @param string $name Unique context name.
+     * @param 'post'|'user'|'term'|'comment'|'option'|'model' $type WordPress or custom-table resource type.
+     * @param array{fields: list<string>, post_type?: string, taxonomy?: string, capability?: string, model?: class-string<\TypeRocket\Models\Model>} $settings
+     *        Top-level field keys, optional post type or taxonomy, options capability, or custom model class.
+     * @return void
+     * @throws \InvalidArgumentException If the context is invalid or conflicts with a registered context.
+     */
+    function tr_data_grid_csv_context(string $name, string $type, array $settings): void
+    {
+        \TypeRocket\Utility\DataGridCsvContext::add($name, $type, $settings);
+    }
 }

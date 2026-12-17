@@ -13,6 +13,8 @@ description: Maintain TypeRocket Core compatibility across PHP 8.4 and 8.5, Word
 
 Use positional arguments when calling PHP functions and methods in Core. Application code can use named arguments, so keep existing public parameter names stable.
 
+Leave Core classes open to extension. Follow the controller and resolver conventions for typed HTTP dependencies. WordPress hooks can use a small adapter to call an instance method through [`Resolver::resolveCallable()`](../../../src/Core/Resolver.php).
+
 ## Place code in the right package
 
 - Core owns framework behavior and reusable utilities. Its ordinary entry points must work in a Core-only Composer install, including when optional hooks run before Pro has loaded. Check availability at the boundary if Core has a reason to integrate with Pro.

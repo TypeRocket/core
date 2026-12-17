@@ -1,9 +1,11 @@
 import { openGridHistory } from './data-grid-history-dialog.js';
+import { gridFileLimits, openGridImport, openGridRevisions } from './data-grid-csv.js';
 
 const { __, _n, sprintf } = wp.i18n;
 const toggleSelector = '[data-tr-grid-toggle]';
 const dragSelector = '[data-tr-grid-drag]';
 const columnTypeSelector = '.tr-data-grid-column-type';
+const filePayloadSelector = '.tr-data-grid-csv-value';
 const editableCellSelector = '.tr-data-grid-value:not([type="hidden"]):not([readonly]):enabled';
 const decimalPattern = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/;
 // Keep the same accepted surrounding whitespace as the PHP decimal validator.
@@ -16,6 +18,7 @@ const resultTimers = new WeakMap();
 const gridHistories = new WeakMap();
 const historyIcons = { add: 'plus-alt2', duplicate: 'admin-page', remove: 'no-alt' };
 const pendingErrorSummaries = new WeakSet();
+const pendingFileGrids = new WeakSet();
 let nextControlId = 0;
 
 // Older implementations convert strings to floating point before formatting.
@@ -28,7 +31,10 @@ function gridElements(grid) {
     }
     const rows = Array.from(grid.querySelectorAll('.tr-data-grid-row'));
     const cell = rows[0]?.querySelector('.tr-data-grid-value');
-    const field = cell?.name.match(/^(.+)(?:\[columns\]|\[rows\]\[\d+\])\[\]$/);
+    const filePayload = grid.querySelector(filePayloadSelector);
+    const field = filePayload
+        ? filePayload.name.match(/^(.+)\[_tr_data_grid_payload\]$/)
+        : cell?.name.match(/^(.+)(?:\[columns\]|\[rows\]\[\d+\])\[\]$/);
 
     // Repeater templates use data-tr-name until TypeRocket assigns a row name.
     if (!field) {
@@ -47,6 +53,7 @@ function gridElements(grid) {
         columns: Array.from(grid.querySelectorAll('.tr-data-grid-column')),
         rows,
         name: field[1],
+        filePayload,
         disabled: cell.disabled,
         locked: grid.dataset.trGridLocked === 'true' || cell.disabled,
         structureLocked,
@@ -120,11 +127,11 @@ function updateCellRole(cell, role) {
 }
 
 function columnTypes(grid, elements) {
-    const { columns, name, disabled } = elements;
+    const { columns, name, disabled, filePayload } = elements;
     const selectors = columns.map((column) => column.querySelector(columnTypeSelector));
     const types = selectors.map((select) => select.value);
     const schema = grid.querySelector('.tr-data-grid-schema');
-    const submitTypes = !disabled && (grid.dataset.trGridTyped === 'true' || types.some((type) => type !== 'text'));
+    const submitTypes = !filePayload && !disabled && (grid.dataset.trGridTyped === 'true' || types.some((type) => type !== 'text'));
     const submitSchema = submitTypes && grid.dataset.trGridValidateOnSave === 'true';
 
     for (const select of selectors) {
@@ -284,6 +291,31 @@ function toggleWrap(grid, button) {
     refreshGrid(grid);
 }
 
+/**
+ * Show the current CSV dimensions and associate each count with its add button.
+ * @param {HTMLElement} grid File-backed grid supplying the configured limits.
+ * @param {HTMLElement} toolbar The add controls and their count labels.
+ * @param {{rows: HTMLElement[], columns: HTMLElement[]}} elements Displayed rows and columns.
+ */
+function updateGridUsage(grid, toolbar, elements) {
+    const limits = gridFileLimits(grid);
+    for (const usage of toolbar.querySelectorAll('[data-tr-grid-usage]')) {
+        const axis = usage.dataset.trGridUsage;
+        const limit = limits[axis];
+        /* translators: %1$d is the number of rows or columns used, %2$d is the limit. */
+        const label = axis === 'rows'
+            ? _n('%1$d of %2$d row', '%1$d of %2$d rows', limit, 'typerocket-domain')
+            : _n('%1$d of %2$d column', '%1$d of %2$d columns', limit, 'typerocket-domain');
+        const count = sprintf(label, elements[axis].length, limit);
+        if (usage.textContent !== count) {
+            usage.textContent = count;
+        }
+        if (!controlIds.has(usage)) {
+            usage.parentElement.querySelector('[data-tr-grid-action]').setAttribute('aria-describedby', identifyControl(usage));
+        }
+    }
+}
+
 function refreshGrid(grid) {
     const elements = gridElements(grid);
     if (!elements) {
@@ -291,7 +323,7 @@ function refreshGrid(grid) {
     }
 
     const {
-        columns, rows, name, locked, structureLocked, headerRow, headerColumn, firstMovable, allowAdd, allowRemove, showIndex,
+        columns, rows, name, filePayload, locked, structureLocked, headerRow, headerColumn, firstMovable, allowAdd, allowRemove, showIndex,
     } = elements;
     const types = columnTypes(grid, elements);
     const letters = columns.map((_, index) => columnLetter(index));
@@ -299,7 +331,8 @@ function refreshGrid(grid) {
     const valueLabel = grid.dataset.trGridValueLabel;
     const rtl = getComputedStyle(grid).direction === 'rtl';
     const editableType = grid.classList.contains('tr-data-grid-wrapped') ? 'textarea' : 'text';
-    updateButtons(grid.querySelector('.tr-data-grid-toolbar'), locked, {
+    const toolbar = grid.querySelector('.tr-data-grid-toolbar');
+    updateButtons(toolbar, locked, {
         'add-row': !allowAdd.rows,
         'add-column': !allowAdd.columns,
     });
@@ -343,7 +376,11 @@ function refreshGrid(grid) {
                 /* translators: %1$s is the cell label, %2$s is the currency code. */
                 label = sprintf(__('%1$s, %2$s amount', 'typerocket-domain'), label, type.slice(6));
             }
-            input.name = rowName;
+            if (filePayload) {
+                input.removeAttribute('name');
+            } else {
+                input.name = rowName;
+            }
             input.classList.toggle('tr-data-grid-heading', first);
             updateCellRole(input.parentElement, role);
             input.dataset.trGridValueType = type;
@@ -372,8 +409,180 @@ function refreshGrid(grid) {
             'remove-row': pinned || !allowRemove.rows || rows.length <= 2,
         });
     });
+    if (filePayload) {
+        updateGridUsage(grid, toolbar, elements);
+        filePayload.disabled = elements.disabled;
+        syncFileGrid(grid, elements, types);
+    }
     updateErrorSummary(grid);
     return true;
+}
+
+/**
+ * Serialize the current grid values into a single hidden form input for CSV storage.
+ *
+ * @param {HTMLElement} grid File-backed grid to serialize.
+ * @param {ReturnType<typeof gridElements>} [elements] Current grid controls when already available.
+ * @param {string[]|null} [types] Current column types when already available.
+ * @returns {void}
+ */
+function syncFileGrid(grid, elements = gridElements(grid), types = null) {
+    if (!elements?.filePayload || elements.disabled) {
+        return;
+    }
+    const [columns, ...rows] = elements.rows.map((row) =>
+        Array.from(row.querySelectorAll('.tr-data-grid-value'), (input) => input.value));
+    const snapshot = { columns, rows };
+    types ??= elements.columns.map((column) => column.querySelector(columnTypeSelector).value);
+    if (grid.dataset.trGridTyped === 'true' || types.some((type) => type !== 'text')) {
+        snapshot.column_types = types;
+    }
+    elements.filePayload.value = JSON.stringify(snapshot);
+}
+
+/**
+ * Coalesce edits to one JSON serialization per grid in the next microtask.
+ *
+ * @param {HTMLElement} grid File-backed grid with edited values.
+ * @returns {void}
+ */
+function queueFileGridSync(grid) {
+    if (pendingFileGrids.has(grid)) {
+        return;
+    }
+    pendingFileGrids.add(grid);
+    queueMicrotask(() => {
+        pendingFileGrids.delete(grid);
+        syncFileGrid(grid);
+    });
+}
+
+/**
+ * Check the dimensions of an import, restored revision, or pending grid edit.
+ *
+ * @param {HTMLElement} grid Grid supplying the dimension limits.
+ * @param {number} height Total displayed rows, including the first row.
+ * @param {number} width Number of columns in the widest row.
+ * @returns {boolean} Whether both dimension limits are met.
+ */
+function fitsFileGrid(grid, height, width) {
+    const limits = gridFileLimits(grid);
+    return width <= limits.columns && height <= limits.rows;
+}
+
+/**
+ * Validate a candidate against the editor's size, header and layout rules and pad it to a rectangular grid.
+ *
+ * @param {HTMLElement} grid Grid receiving the values.
+ * @param {unknown} value Parsed import or revision values.
+ * @param {boolean} [useProvidedTypes] Whether to use the column types from a revision or staged preview.
+ * @returns {{snapshot: import('./data-grid-csv.js').GridFileSnapshot}|{error: string}} Validated values or a message for the editor.
+ */
+function prepareFileGrid(grid, value, useProvidedTypes = false) {
+    const elements = gridElements(grid);
+    if (!elements || elements.locked) {
+        return { error: __('This grid is read-only.', 'typerocket-domain') };
+    }
+    if (!Array.isArray(value?.columns) || !Array.isArray(value.rows) || !value.columns.length) {
+        return { error: __('No grid values could be read.', 'typerocket-domain') };
+    }
+    const inputRows = [value.columns, ...value.rows];
+    if (inputRows.some((row) => !Array.isArray(row) || row.some((cell) =>
+        (typeof cell !== 'string' && !Number.isSafeInteger(cell)) || /[\r\n\0]/.test(String(cell))))) {
+        return { error: __('The grid needs single-line text or number values in every cell.', 'typerocket-domain') };
+    }
+    const width = inputRows.reduce((max, row) => Math.max(max, row.length), 0);
+    const height = Math.max(inputRows.length, 2);
+    if (!fitsFileGrid(grid, height, width)) {
+        return { error: __('The grid exceeds the configured size limits.', 'typerocket-domain') };
+    }
+    if ((width > elements.columns.length && !elements.allowAdd.columns) ||
+        (width < elements.columns.length && !elements.allowRemove.columns) ||
+        (height > elements.rows.length && !elements.allowAdd.rows) ||
+        (height < elements.rows.length && !elements.allowRemove.rows)) {
+        return { error: __('The file dimensions conflict with the grid’s row or column restrictions.', 'typerocket-domain') };
+    }
+    const currentCells = (row) => elements.rows[row]?.querySelectorAll('.tr-data-grid-value');
+    for (let row = 0; row < height; row++) {
+        const pinnedRow = row < elements.firstMovable.rows;
+        if (!pinnedRow && !elements.firstMovable.columns) {
+            continue;
+        }
+        const cells = currentCells(row);
+        for (let column = 0; column < (pinnedRow ? width : 1); column++) {
+            if (String(inputRows[row]?.[column] ?? '') !== (cells?.[column]?.value ?? '')) {
+                return { error: __('The file contains different values in a read-only header.', 'typerocket-domain') };
+            }
+        }
+    }
+    const [columns, ...rows] = Array.from({ length: height }, (_, row) =>
+        Array.from({ length: width }, (_, column) => String(inputRows[row]?.[column] ?? '')));
+    const snapshot = { columns, rows };
+    if (useProvidedTypes && Object.hasOwn(value, 'column_types')) {
+        const typeControl = elements.columns[0].querySelector(columnTypeSelector);
+        if (!Array.isArray(value.column_types) || value.column_types.length !== width ||
+            value.column_types.some((type) => !Array.from(typeControl.options).some((option) => option.value === type))) {
+            return { error: __('The revision uses an unsupported column type or currency.', 'typerocket-domain') };
+        }
+        snapshot.column_types = [...value.column_types];
+    } else if (!useProvidedTypes && grid.dataset.trGridTyped === 'true') {
+        snapshot.column_types = Array.from({ length: width }, (_, index) =>
+            elements.columns[index]?.querySelector(columnTypeSelector).value ?? 'text');
+    }
+    if (elements.filePayload && new TextEncoder().encode(JSON.stringify(snapshot)).length > gridFileLimits(grid).bytes) {
+        return { error: __('The grid exceeds the configured file size limit.', 'typerocket-domain') };
+    }
+    return { snapshot };
+}
+
+/**
+ * Revalidate and replace all editor values, reset the grid history, and refresh the form controls.
+ *
+ * @param {HTMLElement} grid Grid to update.
+ * @param {import('./data-grid-csv.js').GridFileSnapshot} snapshot Staged values from the dialog preview.
+ * @param {string} message Announcement to show after applying the change.
+ * @returns {string|null} A message if the change is invalid, or null on success.
+ */
+function applyFileGrid(grid, snapshot, message) {
+    const result = prepareFileGrid(grid, snapshot, true);
+    if (result.error) {
+        return result.error;
+    }
+    const { columns, rows } = result.snapshot;
+    const elements = gridElements(grid);
+    while (elements.columns.length > columns.length) {
+        detachBand(elements, 'columns', elements.columns.length - 1);
+    }
+    while (elements.columns.length < columns.length) {
+        addColumn(elements.columns, elements.rows);
+    }
+    while (elements.rows.length > rows.length + 1) {
+        detachBand(elements, 'rows', elements.rows.length - 1);
+    }
+    while (elements.rows.length < rows.length + 1) {
+        addRow(elements);
+    }
+    for (const [index, column] of elements.columns.entries()) {
+        column.querySelector(columnTypeSelector).value = result.snapshot.column_types?.[index] ?? 'text';
+    }
+    const inputRows = [columns, ...rows];
+    for (const [rowIndex, row] of elements.rows.entries()) {
+        row.querySelectorAll('.tr-data-grid-value').forEach((input, column) => {
+            input.value = inputRows[rowIndex][column];
+        });
+    }
+    if (result.snapshot.column_types) {
+        grid.dataset.trGridTyped = 'true';
+    } else {
+        delete grid.dataset.trGridTyped;
+    }
+    refreshGrid(grid);
+    initializeGridHistory(grid);
+    clearGridResult(grid);
+    announceGridChange(grid, message);
+    const control = elements.filePayload ?? grid.querySelector(editableCellSelector);
+    control?.dispatchEvent(new Event('change', { bubbles: true }));
+    return null;
 }
 
 function blankClone(element) {
@@ -842,6 +1051,10 @@ function insertItem(grid, elements, axis, index, source = null) {
         (axis === 'rows' && firstMovable.columns === columns.length))) {
         return;
     }
+    if (elements.filePayload && !fitsFileGrid(grid, rows.length + Number(axis === 'rows'), columns.length + Number(axis === 'columns'))) {
+        announceGridChange(grid, __('The grid has reached its size limit.', 'typerocket-domain'));
+        return;
+    }
     let destination;
     if (axis === 'columns') {
         addColumn(columns, rows, index);
@@ -1125,6 +1338,14 @@ jQuery(function($) {
         announceGridChange(this, '');
         // Repeater replaces field names and runs its callbacks before inserting the clone.
         if (!this.isConnected) {
+            if (this.querySelector(filePayloadSelector)) {
+                // The new row copies values, while its saved history belongs to the original row.
+                this.removeAttribute('data-tr-grid-csv-revisions');
+                for (const control of this.querySelectorAll('[data-tr-grid-csv-revisions], [data-tr-grid-csv-download]')) {
+                    control.hidden = true;
+                    control.removeAttribute('href');
+                }
+            }
             requestAnimationFrame(() => {
                 if (this.isConnected) {
                     // Repeater also restores the live select values after calling initializer callbacks.
@@ -1265,6 +1486,9 @@ jQuery(function($) {
             }
             updateTypedCell(this, grid);
             updateErrorSummary(grid);
+            if (grid.hasAttribute('data-tr-grid-csv')) {
+                queueFileGridSync(grid);
+            }
         }
     });
 
@@ -1284,6 +1508,22 @@ jQuery(function($) {
             closeMenu();
             openGridHistory(this.closest('.tr-data-grid'), this, jumpGridHistory, describeGridHistoryJump);
         }
+    });
+
+    $(document).on('click', '.tr-data-grid [data-tr-grid-csv-import]:enabled, .tr-data-grid [data-tr-grid-csv-revisions]:enabled', function() {
+        const grid = this.closest('.tr-data-grid');
+        const elements = gridElements(grid);
+        const revision = this.hasAttribute('data-tr-grid-csv-revisions');
+        if (drag || this.hidden || !elements || elements.locked || (revision && !elements.filePayload)) {
+            return;
+        }
+        closeMenu();
+        const open = revision ? openGridRevisions : openGridImport;
+        const message = revision
+            ? __('Revision applied. Save the form to keep the change.', 'typerocket-domain')
+            : __('File imported. Save the form to keep the change.', 'typerocket-domain');
+        open(grid, this, (value, fromRevision) => prepareFileGrid(grid, value, fromRevision),
+            (snapshot) => applyFileGrid(grid, snapshot, message));
     });
 
     $(document).on('click', '.tr-data-grid [data-tr-grid-action], .tr-data-grid [data-tr-grid-insert]', function() {
@@ -1320,6 +1560,12 @@ jQuery(function($) {
         reorder(grid, elements, axis, from, from + (rtl ? -step : step));
     });
 
+    document.addEventListener('submit', (event) => {
+        for (const grid of event.target.querySelectorAll('.tr-data-grid[data-tr-grid-csv]')) {
+            syncFileGrid(grid);
+        }
+    }, true);
+
     $(document).on('paste', '.tr-data-grid-value', function(event) {
         const grid = this.closest('.tr-data-grid');
         const elements = gridElements(grid);
@@ -1342,6 +1588,12 @@ jQuery(function($) {
         const columnIndex = Array.from(startingRow.querySelectorAll('.tr-data-grid-value')).indexOf(this);
         const incomingRows = allowAdd.rows ? values : values.slice(0, rows.length - rowIndex);
         const width = incomingRows.reduce((maximum, row) => Math.max(maximum, row.length), 0);
+        const nextWidth = allowAdd.columns ? Math.max(columns.length, columnIndex + width) : columns.length;
+        const nextHeight = Math.max(rows.length, rowIndex + incomingRows.length);
+        if (elements.filePayload && !fitsFileGrid(grid, nextHeight, nextWidth)) {
+            announceGridChange(grid, __('The pasted range would exceed the grid’s size limits.', 'typerocket-domain'));
+            return;
+        }
 
         while (allowAdd.columns && columns.length < columnIndex + width) {
             addColumn(columns, rows);

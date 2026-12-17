@@ -7,6 +7,7 @@
 
 use TypeRocket\Elements\BaseForm;
 use TypeRocket\Exceptions\ModelException;
+use TypeRocket\Models\WPOption;
 use TypeRocket\Models\WPPost;
 use TypeRocket\Register\MetaBox;
 use TypeRocket\Utility\Arr;
@@ -37,6 +38,24 @@ add_action('init', static function () {
     register_post_type('tr_ui_grid_repeater', ['label' => 'Nested Data Grid Fixture'] + $fixture);
     register_post_type('tr_ui_grid_types', ['label' => 'Typed Data Grid Fixture'] + $fixture);
     register_post_type('tr_ui_grid_invalid', ['label' => 'Invalid Data Grid Fixture'] + $fixture);
+    register_post_type('tr_ui_grid_csv', ['label' => 'CSV Data Grid Fixture'] + $fixture);
+});
+
+add_action('admin_menu', static function () {
+    add_management_page('CSV Grid Options', 'CSV Grid Options', 'manage_options', 'tr-ui-csv-options', static function () {
+        $record = 'tr_ui_csv_options_' . get_current_user_id();
+        $form = (new BaseForm(WPOption::class, 'update'))->setMethod('PUT')->useRest()->useAjax()
+            ->setGroup($record);
+        echo '<div id="tr-grid-csv-options">';
+        echo $form->open();
+        echo $form->dataGrid('Inventory')->storeAsCsv()->setColumns(['Item']);
+        echo $form->close('Save CSV options');
+        echo '</div>';
+    });
+});
+
+add_action('delete_user', static function ($userId) {
+    delete_option('tr_ui_csv_options_' . $userId);
 });
 
 // Seed each new draft once, then let the regular TypeRocket post save take over.
@@ -152,6 +171,40 @@ add_filter('typerocket_model_provision_fields', static function (array $fields, 
 }, 10, 2);
 
 add_action('typerocket_loaded', static function () {
+    tr_data_grid_csv_context('ui_csv_post', 'post', [
+        'post_type' => 'tr_ui_grid_csv',
+        'fields' => ['inventory', 'csv_settings'],
+    ]);
+    tr_data_grid_csv_context('ui_csv_options', 'option', [
+        'fields' => ['tr_ui_csv_options_' . get_current_user_id()],
+    ]);
+
+    MetaBox::add('CSV Data Grid Preview', 'tr_ui_grid_csv')->setCallback(static function () {
+        $form = tr_form();
+        echo '<div id="tr-grid-csv-standalone">';
+        echo $form->dataGrid('Inventory')->storeAsCsv()->setColumns(['Item', 'Value']);
+        echo '</div>';
+
+        $grouped = tr_form()->group('csv_settings');
+        $entries = $grouped->repeater('Entries')->setFields([
+            $grouped->dataGrid('Prices')->storeAsCsv('prices.csv')
+                ->setCsvLimits(3, 4)->setColumns(['Item', 'Value']),
+        ]);
+        echo '<div id="tr-grid-csv-repeater">';
+        echo $grouped->repeater('Groups')->setFields([
+            $grouped->text('Name'),
+            $entries,
+        ]);
+        echo '</div>';
+
+        echo '<div id="tr-grid-csv-import-only">';
+        echo $form->dataGrid('Database Inventory')->setCsvImportEnabled()->setColumns([
+            'Item',
+            ['title' => 'Quantity', 'type' => 'number'],
+        ]);
+        echo '</div>';
+    });
+
     MetaBox::add('Data Grid Validation Preview', 'tr_ui_grid_invalid')->setCallback(static function () {
         global $post;
 

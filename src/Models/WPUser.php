@@ -419,6 +419,17 @@ class WPUser extends Model implements AuthUser
     }
 
     /**
+     * Apply user meta guards before preparing writes associated with metadata.
+     *
+     * @param array $fields Fields that passed the ordinary model meta filter.
+     * @return array Fields allowed by the user meta guards.
+     */
+    public function getWritableUserMetaFields(array $fields): array
+    {
+        return $this->removeGuardedMetaFields($fields);
+    }
+
+    /**
      * Remove reserved user meta fields
      *
      * Some user meta keys are managed internally by WordPress and are not
