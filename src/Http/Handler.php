@@ -33,6 +33,8 @@ class Handler
      */
     public function getArg($key, $default = null)
     {
+        $key ??= '';
+
         if( array_key_exists($key, $this->args) ) {
             $default = $this->args[$key];
         }

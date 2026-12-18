@@ -137,6 +137,10 @@ class Data
         $traverse = is_array($dots) ? $dots : explode('.', $dots);
         foreach ($traverse as $i => $step) {
             unset($traverse[$i]);
+
+            if(is_array($array)) {
+                $step ??= '';
+            }
             if($step === '*' && is_array($array)) {
                 return array_map(function($item) use ($traverse, $default) {
                     return static::walk($traverse, $item, $default);
@@ -186,7 +190,7 @@ class Data
             }
 
             if($index) {
-                $return[$dot] = $search;
+                $return[$dot ?? ''] = $search;
             } else {
                 $return = $search;
             }
@@ -215,7 +219,7 @@ class Data
                 throw new \Exception("Nested array or object required for Data::createMapIndexBy(): {$type} is not valid.");
             }
 
-            $key = is_object($item) ? ($item->$index ?? null) : ($item[$index] ?? null);
+            $key = is_object($item) ? ($item->$index ?? '') : ($item[$index] ?? '');
 
             if($unique && array_key_exists($key, $indexed_list)) {
                 throw new \Exception("Array key must be unique for Data::createMapIndexBy(): {$key} already taken.");

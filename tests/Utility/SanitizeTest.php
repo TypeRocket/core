@@ -41,6 +41,7 @@ class SanitizeTest extends TestCase
             ],
         ]);
 
-        $this->assertTrue( $content === $sanitized );
+        // WordPress may serialize the allowed attributes in a different order.
+        $this->assertXmlStringEqualsXmlString($content, $sanitized);
     }
 }

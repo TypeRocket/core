@@ -1,6 +1,7 @@
 <?php
 /** @var \TypeRocket\Elements\BaseForm $form */
 /** @var array $icons */
+/** @var array $iconAttributes */
 /** @var array $supports */
 echo $form->useConfirm()->open();
 
@@ -22,7 +23,10 @@ $pt_tabs->tab(__('Basic', 'typerocket-ui'))->setFields(
         ->setHelp(__('Customize the permastruct slug. Defaults to plural name.', 'typerocket-ui')),
     $form->toggle('Slug With Front')->setDefault(true)
         ->setHelp(__('Should the permastruct be prepended with WP_Rewrite::$front', 'typerocket-ui')),
-    $form->select('Icon')->setOptions($icons, 'flat')->searchable(),
+    $form->select('Icon', ['class' => 'tr-post-type-icon-picker'])
+        ->setOptions($icons)
+        ->setSetting('option_attributes', $iconAttributes)
+        ->searchable(),
     $form->toggle('Gutenberg')->setText('Whether the post type should use Gutenberg.'),
     $form->toggle('REST API')->setText('Whether to include the post type in the REST API.')
         ->setHelp(__('When Gutenberg is enabled this setting will be enabled automatically.', 'typerocket-ui')),

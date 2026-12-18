@@ -1,13 +1,10 @@
-:root {
-  @each $name, $color, $bg in $themes {
-    --tr-#{$name}-color: #{$color};
-  }
-  --tr-profile-color: #{$wp_button};
-}
-@each $name, $color, $bg in $themes {
-  .admin-color-#{$name} {
-      --tr-profile-color: #{$color};
-      --tr-profile-color-bg: #{$bg};
-      --tr-profile-color-dark: #{darken($color, 25%)};
-  }
+// The accent colour follows the WordPress admin colour scheme. WordPress sets
+// --wp-admin-theme-color for each scheme; the fallbacks are its default scheme.
+body {
+  --tr-profile-color: var(--wp-admin-theme-color, #3858e9);
+  --tr-profile-color-rgb: var(--wp-admin-theme-color--rgb, 56, 88, 233);
+  --tr-profile-color-dark: var(--wp-admin-theme-color-darker-20, #183ad6);
+  --tr-profile-color-bg: #1e1e1e;
+  --tr-focus-width: var(--wp-admin-border-width-focus, 1.5px);
+  --tr-field-control-size: 32px;
 }

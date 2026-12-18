@@ -46,7 +46,18 @@ import { sorting } from './fn/sorting.js';
     $(document).on('submit', '.tr-ajax-form', function(e) {
         e.preventDefault();
         window.TypeRocket.lastSubmittedForm = $(this);
-        $.typerocketHttp.send('POST', $(this).attr('action'), $(this).serialize());
+        const form = $(this);
+        if (!this.querySelector('.tr-data-grid-csv-claim[name]:enabled')) {
+            $.typerocketHttp.send('POST', form.attr('action'), form.serialize());
+            return;
+        }
+
+        // The response must return the editor to the saved file version before another save.
+        $.typerocketHttp.send('POST', form.attr('action'), form.serialize(), undefined, (data) => {
+            if (data.messageType === 'success' && $.isEmptyObject(data.errors ?? {})) {
+                window.location.reload();
+            }
+        });
     });
 
     $(document).on('click', '.tr-delete-row-rest-button', function(e) {

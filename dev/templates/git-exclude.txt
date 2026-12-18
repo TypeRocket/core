@@ -1,0 +1,10 @@
+# Local development files made from vendor/typerocket/core/dev/templates.
+# Append these lines to .git/info/exclude in the project root so the files
+# exist on disk but are never committed.
+/compose.yaml
+/compose.override.yaml
+/docker/
+/.env
+/.env.example
+/wordpress/wp-content/mu-plugins/tr-ui-fixture.php
+/wordpress/wp-content/mu-plugins/tr-core-ui-fixture.php

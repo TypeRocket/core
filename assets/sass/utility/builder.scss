@@ -93,14 +93,12 @@
                 }
 
                 &.active {
-                    border-color: #5b9dd9;
                     border-color: var(--tr-profile-color);
                     box-shadow: 0 0 3px 1px #ccc;
                     outline: none;
                 }
 
                 &:focus, &:focus-within {
-                    box-shadow: 0 0 3px 1px #80b5e4;
                     box-shadow: 0 0 3px 1px var(--tr-profile-color);
                     outline: none;
                 }
@@ -120,6 +118,7 @@
                 }
 
                 .remove, .clone {
+                    @include tr-field-icon-button;
                     font-family: dashicons;
                     speak: none;
                     font-style: normal;
@@ -131,13 +130,9 @@
                     text-decoration: none;
                     z-index: 11;
                     box-shadow: none;
-                    display: block;
                     border-radius: 25px;
                     font-size: 16px;
                     line-height: 16px;
-                    height: 20px;
-                    width: 20px;
-                    padding: 3px;
                     vertical-align: middle;
                     color: #fff;
                     left: 5px;
@@ -163,14 +158,13 @@
                 }
 
                 .clone {
-                    left: 38px;
+                    left: calc(11px + var(--tr-field-control-size));
 
                     &:before {
                         content: "\f316";
                     }
 
                     &:hover, &:focus {
-                        background: $wp_button_hover;
                         background: var(--tr-profile-color);
                         outline: none;
                     }
@@ -249,7 +243,6 @@
     cursor: pointer;
 
     &:focus {
-        box-shadow: 0 0 3px 1px #80b5e4;
         box-shadow: 0 0 3px 1px var(--tr-profile-color);
         outline: none;
     }
@@ -268,7 +261,6 @@
 
     &:hover, &:focus {
         span {
-            color: $wp_button_hover;
             color: var(--tr-profile-color);
         }
     }
@@ -324,9 +316,13 @@
 }
 
 .tr-save-component-as-block {
-    cursor: pointer;
     all: unset;
+    @include tr-field-icon-button;
     cursor: pointer;
+
+    &:focus-visible {
+        outline: var(--tr-focus-width) solid var(--tr-profile-color);
+    }
 }
 
 .tr-block-component-actions {

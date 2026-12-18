@@ -34,8 +34,29 @@
     margin-top: 10px !important;
 }
 
-.tr-repeater .controls {
-    margin-bottom: 10px;
+.tr-repeater > .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-block-end: 10px;
+
+    > .button-group {
+        display: inline-flex;
+        flex-wrap: wrap;
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    > div > .tr-field-button {
+        margin-block: 0;
+    }
+
+    > .tr-form-field-help {
+        flex-basis: 100%;
+    }
 }
 
 .tr-repeater-group {
@@ -46,9 +67,21 @@
     margin: 0 0 10px;
     background: #fff;
 
+    // The action rail is absolute, so short rows need room for their controls.
+    &:has(> .tr-repeater-controls > :nth-child(2)) {
+        min-block-size: calc(2 * var(--tr-field-control-size));
+    }
+
+    &:has(> .tr-repeater-controls > :nth-child(3)) {
+        min-block-size: calc(3 * var(--tr-field-control-size));
+    }
+
+    &:has(> .tr-repeater-controls > :nth-child(4)) {
+        min-block-size: calc(4 * var(--tr-field-control-size));
+    }
+
     &:focus {
         outline: none;
-        box-shadow: 0 0 3px #0073aa;
         box-shadow: 0 0 3px var(--tr-profile-color);
     }
 
@@ -100,6 +133,14 @@
         width: 100%;
         border: none;
         background: none;
+
+        &:not(.move) {
+            display: grid;
+            flex-shrink: 0;
+            place-items: center;
+            box-sizing: border-box;
+            min-block-size: var(--tr-field-control-size);
+        }
 
         &:hover, &:active, &:focus {
             background: none;

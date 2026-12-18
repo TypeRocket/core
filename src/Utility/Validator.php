@@ -8,10 +8,12 @@ use TypeRocket\Http\Redirect;
 use TypeRocket\Utility\Validators\DateTimeLocalValidator;
 use TypeRocket\Utility\Validators\ValidatorRule;
 use TypeRocket\Utility\Validators\CallbackValidator;
+use TypeRocket\Utility\Validators\DataGridValidator;
 use TypeRocket\Utility\Validators\EmailValidator;
 use TypeRocket\Utility\Validators\KeyValidator;
 use TypeRocket\Utility\Validators\MaxLengthValidator;
 use TypeRocket\Utility\Validators\MinLengthValidator;
+use TypeRocket\Utility\Validators\MoneyValidator;
 use TypeRocket\Utility\Validators\NumericValidator;
 use TypeRocket\Utility\Validators\RequiredValidator;
 use TypeRocket\Utility\Validators\SizeValidator;
@@ -34,11 +36,13 @@ class Validator
     protected $ran = false;
     protected $validatorMap = [
         CallbackValidator::KEY => CallbackValidator::class,
+        DataGridValidator::KEY => DataGridValidator::class,
         EmailValidator::KEY => EmailValidator::class,
         KeyValidator::KEY => KeyValidator::class,
         DateTimeLocalValidator::KEY => DateTimeLocalValidator::class,
         MaxLengthValidator::KEY => MaxLengthValidator::class,
         MinLengthValidator::KEY => MinLengthValidator::class,
+        MoneyValidator::KEY => MoneyValidator::class,
         NumericValidator::KEY => NumericValidator::class,
         RequiredValidator::KEY => RequiredValidator::class,
         SizeValidator::KEY => SizeValidator::class,

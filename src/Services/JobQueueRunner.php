@@ -35,6 +35,21 @@ class JobQueueRunner extends Service
         });
 
         /**
+         * Action Scheduler 4+ purges failed actions on its own. Keep failed
+         * actions, as earlier versions did, unless a retention period is set
+         * with queue.action_scheduler.failed_retention_period (in seconds).
+         */
+        $failedRetentionPeriod = $queueConfigActionScheduler['failed_retention_period'] ?? null;
+
+        add_filter('action_scheduler_enable_failed_action_cleanup', function($enabled) use ($failedRetentionPeriod) {
+            return is_numeric($failedRetentionPeriod) ? $enabled : false;
+        });
+
+        add_filter('action_scheduler_retention_period_for_failed', function($time) use ($failedRetentionPeriod) {
+            return is_numeric($failedRetentionPeriod) ? (int) $failedRetentionPeriod : $time;
+        });
+
+        /**
          * array $jobList
          */
         foreach ($queueConfig['jobs'] as $jobClass) {

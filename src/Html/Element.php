@@ -46,4 +46,22 @@ class Element
 
         return $tag;
     }
+
+    /**
+     * Create a field action with a visible label and a decorative Dashicon.
+     *
+     * @param string $label Visible button text.
+     * @param string $icon Dashicon name.
+     * @param array $attributes Button attributes.
+     * @return Tag
+     */
+    public static function fieldControlButton(string $label, string $icon, array $attributes = []): Tag
+    {
+        $attributes = array_merge(['value' => $label], $attributes, ['type' => 'button']);
+
+        return new Tag('button', $attributes, [
+            Html::span(['class' => 'tr-field-button-icon ' . Dashicons::getIconClasses($icon), 'aria-hidden' => 'true']),
+            Html::span(['class' => 'tr-field-button-label'], esc_html($label)),
+        ]);
+    }
 }

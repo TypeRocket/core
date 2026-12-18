@@ -140,6 +140,17 @@ $chosen-border-radius: 3px;
 /* @end */
 
 /* @group Results */
+.tr-post-type-icon-picker + .chosen-container .chosen-results .tr-post-type-registered-icon::before {
+  display: inline-block;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+  background-color: currentColor;
+  mask: var(--tr-post-type-icon-preview) center / contain no-repeat;
+  content: '';
+}
+
 .chosen-container .chosen-results {
   color: #444;
   position: relative;
@@ -167,7 +178,7 @@ $chosen-border-radius: 3px;
       cursor: default;
     }
     &.highlighted {
-      background-color: $wp_button_hover;
+      background-color: var(--tr-profile-color);
       color: #fff;
     }
     &.no-results {
@@ -237,10 +248,10 @@ $chosen-border-radius: 3px;
       position: relative;
       margin: 3px 5px 3px 0;
       padding: 3px 20px 3px 5px;
-      border: 1px solid $wp_button_hover;
+      border: 1px solid var(--tr-profile-color);
       max-width: 100%;
       border-radius: $chosen-border-radius;
-      color: $wp_button_hover;
+      color: var(--tr-profile-color);
       background: #f3f5f6;
       line-height: 13px;
       cursor: default;
@@ -295,8 +306,8 @@ $chosen-border-radius: 3px;
 /* @group Active  */
 .chosen-container-active{
   .chosen-single {
-    border: 1px solid $wp_button_hover;
-    box-shadow: 0 0 0 1px $wp_button_hover;
+    border: 1px solid var(--tr-profile-color);
+    box-shadow: 0 0 0 1px var(--tr-profile-color);
   }
   &.chosen-with-drop{
     .chosen-single {
@@ -306,8 +317,8 @@ $chosen-border-radius: 3px;
     }
   }
   .chosen-choices {
-    box-shadow: 0 0 0 1px $wp_button_hover;
-    border: 1px solid $wp_button_hover;
+    box-shadow: 0 0 0 1px var(--tr-profile-color);
+    border: 1px solid var(--tr-profile-color);
     li.search-field input[type="text"] {
       color: #222 !important;
     }
@@ -427,3 +438,51 @@ $chosen-border-radius: 3px;
   }
 }
 /* @end */
+
+/* Compact controls for TypeRocket selects */
+.tr-chosen-select-js + .chosen-container-single {
+  .chosen-single {
+    line-height: calc(var(--tr-field-control-size) - 2px);
+    min-block-size: var(--tr-field-control-size);
+  }
+
+  .chosen-single-with-deselect span {
+    margin-inline: 0 58px;
+  }
+
+  &:not(.chosen-disabled) .chosen-single abbr {
+    @include tr-field-icon-button;
+    inset: auto;
+    inset-block-start: 50%;
+    inset-inline-end: 24px;
+    transform: translateY(-50%);
+  }
+
+  .chosen-search input[type="text"] {
+    min-block-size: var(--tr-field-control-size);
+  }
+}
+
+.tr-chosen-select-js + .chosen-container-multi {
+  .chosen-choices {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-block-size: var(--tr-field-control-size);
+
+    li {
+      float: none;
+    }
+
+    .search-field input[type="text"] {
+      margin: 0;
+      block-size: calc(var(--tr-field-control-size) - 2px);
+      min-block-size: calc(var(--tr-field-control-size) - 2px);
+    }
+
+    .search-choice {
+      margin: 0;
+    }
+  }
+}

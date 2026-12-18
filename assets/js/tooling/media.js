@@ -45,11 +45,18 @@ const { __ } = wp.i18n;
             }
 
             url = window.trUtil.makeUrlHttpsMaybe(thumb_url);
-            edit = '<a tabindex="0" class="dashicons dashicons-edit tr-image-edit" title="' + editText +'" target="_blank" href="'+ window.trHelpers.admin_uri + '/post.php?post=' + attachment.id +'&action=edit"></a>';
+            edit = $('<a>', {
+                tabindex: '0',
+                class: 'dashicons dashicons-edit tr-image-edit',
+                title: editText,
+                'aria-label': editText,
+                target: '_blank',
+                href: window.trHelpers.admin_uri + '/post.php?post=' + attachment.id + '&action=edit'
+            });
             img = '<img height="' + height + '" width="' + width + '" src="' + url + '"/>';
             $(field).val(attachment.id).trigger('change');
 
-            $(button).parent().next().html(img + edit);
+            $(button).parent().next().html(img).append(edit);
         });
         wp.media.frames.image_frame = temp_frame;
         wp.media.frames.image_frame.open();

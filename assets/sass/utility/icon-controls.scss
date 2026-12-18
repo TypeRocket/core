@@ -28,6 +28,42 @@
     @include tr-dash-icon;
 }
 
+@mixin tr-field-icon-button {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: var(--tr-field-control-size);
+    block-size: var(--tr-field-control-size);
+    padding: 0;
+}
+
+.button.button-compact.tr-field-button {
+    &:where(:has(> .tr-field-button-icon):not([hidden])) {
+        &, .button-group > & {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+    }
+
+    &:has(> .tr-field-button-icon) {
+        padding-inline: 8px 12px;
+    }
+
+    > .tr-field-button-icon.dashicons {
+        flex: none;
+        inline-size: 1em;
+        block-size: 1em;
+        font-size: 16px;
+        // Override the button-height line box WordPress uses for inline Dashicons.
+        line-height: 1;
+    }
+}
+
+.tr-repeater-action-flip > .tr-field-button-icon.dashicons-leftright {
+    rotate: 90deg;
+}
+
 .tr-control-icon-remove:before {
     content: "\f335";
 }
@@ -38,7 +74,6 @@
     }
 
     &:hover {
-        color: $wp_button_hover;
         color: var(--tr-profile-color);
     }
 }

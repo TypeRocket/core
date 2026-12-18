@@ -334,6 +334,16 @@ trait BaseFields
     }
 
     /**
+     * Create an editable table of text values.
+     *
+     * @return Fields\DataGrid
+     */
+    public function dataGrid($name, array $attr = [], array $settings = [], $label = true)
+    {
+        return new Fields\DataGrid($name, $attr, $settings, $label, $this);
+    }
+
+    /**
      * Repeater Input
      *
      * @param string $name

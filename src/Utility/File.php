@@ -391,7 +391,6 @@ class File implements \Stringable
     {
         if($fi = finfo_open(FILEINFO_MIME_TYPE)) {
             $info = finfo_file($fi, $this->file);
-            finfo_close($fi);
 
             return $info;
         }

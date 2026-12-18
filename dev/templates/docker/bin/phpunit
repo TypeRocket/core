@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Run the TypeRocket Core test suite inside the Docker PHP container using the
+# same flags as the framework's GitHub Actions workflow.
+#
+#   docker/bin/phpunit                      # whole suite
+#   docker/bin/phpunit --testsuite Query    # one suite from phpunit.xml
+#   docker/bin/phpunit --filter Connection  # matching tests only
+#
+# Requires: `docker compose up -d`, WordPress installed, and Composer dev
+# dependencies installed in the Core checkout:
+#   docker compose exec -w /var/www/html/vendor/typerocket/core php composer install
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+CORE=/var/www/html/vendor/typerocket/core
+
+# With no arguments, run the tests directory directly (as CI does). Passing the
+# path avoids PHPUnit warnings from the overlapping suites in phpunit.xml.
+if [ "$#" -eq 0 ]; then
+    set -- tests
+fi
+
+exec docker compose exec \
+    -e HTTP_HOST=127.0.0.1 \
+    -w "$CORE" \
+    php php vendor/bin/phpunit \
+        --stderr \
+        --configuration phpunit.xml \
+        --display-errors \
+        --display-warnings \
+        --display-deprecations \
+        --fail-on-empty-test-suite \
+        "$@"

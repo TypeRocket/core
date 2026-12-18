@@ -22,7 +22,7 @@ class Select extends Field
     }
 
     /**
-     * Covert Select to HTML string
+     * Render the select and apply any option_attributes keyed by option value.
      */
     public function getString()
     {
@@ -57,6 +57,7 @@ class Select extends Field
 
         $hidden = (string) Html::input('hidden', $name_root, '');
         $select = Html::select( $this->getAttributes() );
+        $optionAttributes = (array) $this->getSetting('option_attributes', []);
 
         foreach ($this->options as $key => $value) {
             $attr = [];
@@ -77,7 +78,8 @@ class Select extends Field
                     }
 
                     $attr['value'] = $v;
-                    $optgroup->nest( Html::option( $attr, (string) $k) );
+                    $extra = is_string($v) ? ($optionAttributes[$v] ?? null) : null;
+                    $optgroup->nest( Html::option( $attr + (is_array($extra) ? $extra : []), (string) $k) );
                 }
 
                 $select->nest( $optgroup );
@@ -94,8 +96,8 @@ class Select extends Field
                 }
 
                 $attr['value'] = $value;
-
-                $select->nest( Html::option( $attr, (string) $key) );
+                $extra = is_string($value) ? ($optionAttributes[$value] ?? null) : null;
+                $select->nest( Html::option( $attr + (is_array($extra) ? $extra : []), (string) $key) );
             }
 
         }

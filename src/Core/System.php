@@ -17,6 +17,7 @@ use TypeRocket\Http\Router;
 use TypeRocket\Http\SSL;
 use TypeRocket\Register\Registry;
 use TypeRocket\Services\Service;
+use TypeRocket\Utility\DataGridValues;
 use TypeRocket\Utility\Helper;
 use TypeRocket\Utility\RuntimeCache;
 use TypeRocket\Utility\Str;
@@ -186,6 +187,9 @@ class System
     {
         add_action( 'wp_loaded', [$this, 'checkSiteStateChanged']);
         add_action( 'admin_init', [$this, 'initAdminHooks'] );
+        if(Config::get('fields.data_grid.validate_on_save', false)) {
+            add_filter( 'typerocket_model_provision_fields', [DataGridValues::class, 'provisionFields'] );
+        }
         add_filter( 'wp_handle_upload_prefilter', [$this, 'restrictUploadMimeTypes'] );
 
         if(constant('WP_DEBUG') && !Config::get('app.errors.deprecated_file')) {

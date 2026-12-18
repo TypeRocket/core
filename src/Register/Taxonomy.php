@@ -84,7 +84,7 @@ class Taxonomy extends Registrable
             $this->postTypes = $this->existing->object_type;
             $this->args = array_merge($args, $this->args, $settings);
 
-            return $this;
+            return;
         }
 
         // setup object for later use
@@ -115,8 +115,6 @@ class Taxonomy extends Registrable
         if(class_exists( $model = \TypeRocket\Utility\Helper::modelClass($singular, false) ) ) {
             $this->setModelClass($model);
         }
-
-        return $this;
     }
 
     /**

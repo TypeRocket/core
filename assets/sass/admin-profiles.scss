@@ -1,73 +1,43 @@
 /* Admin Profiles
 ----------------------------------------------------------------------- */
-@each $name, $color, $bg in $themes {
-  .admin-color-#{$name} {
+.tr-control-icon-clone {
+  &:hover {
+    color: var(--tr-profile-color);
+  }
+}
 
-    .tr-control-icon-clone {
-      &:hover {
-        color: $color;
-      }
+// Same selectors as utility/toggle.scss, so these win by coming later.
+.tr-toggle-box {
+  input:checked + .tr-toggle-box-label {
+    background-color: var(--tr-profile-color);
+  }
+
+  .tr-toggle-box-label:focus {
+    box-shadow: 0 0 3px rgba(var(--tr-profile-color-rgb), 0.8);
+  }
+}
+
+.tr-link-search-result {
+  &:hover, &:focus, &:active {
+    background: var(--tr-profile-color);
+  }
+}
+
+.tr-tabbed-box {
+  .tr-tab-layout-tabs {
+
+    a {
+      color: var(--tr-profile-color);
     }
 
-    .tr-maxlength span {
-      color: $color;
-    }
+    li:hover, li:active, li:focus,
+    .active {
+      border-left: 3px solid var(--tr-profile-color);
 
-    .chosen-container .chosen-results {
-      li.highlighted {
-        background-color: $color;
-      }
-    }
+      .tr-tab-link {
 
-    .chosen-container-multi {
-      .chosen-choices li {
-        &.search-choice {
-          border-color: $color;
-          color: $color;
-        }
-      }
-    }
-
-    .chosen-container-active{
-      .chosen-single, .chosen-choices {
-        border-color: $color;
-        box-shadow: 0 0 0 1px $color;
-      }
-    }
-
-    .tr-toggle-box {
-      input:checked + label {
-        background-color: $color;
-      }
-
-      label:focus {
-        box-shadow: 0 0 3px rgba($color, 0.8);
-      }
-    }
-
-    .tr-link-search-result {
-      &:hover, &:focus, &:active {
-        background: $color;
-      }
-    }
-
-    .tr-tabbed-box {
-      .tr-tab-layout-tabs {
-
-        a {
-          color: $color;
-        }
-
-        li:hover, li:active, li:focus,
-        .active {
-          border-left: 3px solid $color;
-
-          .tr-tab-link {
-
-            > .tab-icon {
-              color: $color;
-            }
-          }
+        > .tab-icon {
+          color: var(--tr-profile-color);
         }
       }
     }
@@ -75,11 +45,11 @@
 }
 
 .wp-admin select:focus {
-  border-color: var(--tr-profile-color, #007cba);
-  color: var(--tr-profile-color-dark, #016087);
-  box-shadow: 0 0 0 1px var(--tr-profile-color, #007cba);
+  border-color: var(--tr-profile-color);
+  color: var(--tr-profile-color-dark);
+  box-shadow: 0 0 0 1px var(--tr-profile-color);
 }
 
 .wp-admin select:hover {
-  color: var(--tr-profile-color, #007cba);
+  color: var(--tr-profile-color);
 }

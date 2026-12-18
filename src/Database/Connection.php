@@ -48,7 +48,7 @@ class Connection
     {
         if(is_null($config) || is_null($name)) {
             $drivers = Config::getFromContainer()->locate('database.drivers');
-            $config = $drivers[$name] ?? Config::getFromContainer()->locate('database.default');
+            $config = $drivers[$name ?? ''] ?? Config::getFromContainer()->locate('database.default');
 
             if($name && !$drivers && !$config) {
                 throw new \Error(__("TypeRocket database connection configuration not found for \"{$name}\"", 'typerocket-core'));
@@ -80,11 +80,13 @@ class Connection
      */
     public function get(?string $name, ?string $fallback = null)
     {
-        if(!array_key_exists($name, $this->connections) && is_null($fallback)) {
+        $key = $name ?? '';
+
+        if(!array_key_exists($key, $this->connections) && is_null($fallback)) {
             $this->addFromConfig($name);
         }
 
-        return $this->connections[$name] ?? $this->connections[$fallback];
+        return $this->connections[$key] ?? $this->connections[$fallback ?? ''];
     }
 
     /**

@@ -2,6 +2,7 @@
 namespace TypeRocket\Elements\Fields;
 
 use TypeRocket\Elements\Traits\ImageFeaturesTrait;
+use TypeRocket\Html\Element;
 use TypeRocket\Html\Html;
 use TypeRocket\Utility\Data;
 use TypeRocket\Utility\Str;
@@ -66,10 +67,12 @@ class Image extends Field implements ScriptField
 
         if ($value != "") {
             $image = wp_get_attachment_image( (int) $value, $this->getSetting('size', 'thumbnail') );
+            $editLabel = __('Edit', 'typerocket-domain');
             $edit = Html::a( '', admin_url("post.php?post={$value}&action=edit"), [
                 'class' => 'dashicons dashicons-edit tr-image-edit',
                 'target' => '_blank',
-                'title' => __('Edit', 'typerocket-domain'),
+                'title' => $editLabel,
+                'aria-label' => $editLabel,
                 'tabindex' => '0',
             ]);
         }
@@ -84,16 +87,12 @@ class Image extends Field implements ScriptField
 
         $html = (string) Html::input( 'hidden', $name, $value, $this->getAttributes() );
         $html .= '<div class="button-group">';
-        $html .= Html::el( 'input', [
-            'type'  => 'button',
-            'class' => 'tr-image-picker-button button',
+        $html .= Element::fieldControlButton($this->getSetting('button'), 'format-image', [
+            'class' => 'tr-image-picker-button button button-compact tr-field-button',
             'data-size' => $this->getSetting('size', 'thumbnail'),
-            'value' => $this->getSetting( 'button' )
         ]);
-        $html .= Html::el( 'input', [
-            'type'  => 'button',
-            'class' => 'tr-image-picker-clear button',
-            'value' => $this->getSetting( 'clear' )
+        $html .= Element::fieldControlButton($this->getSetting('clear'), 'no-alt', [
+            'class' => 'tr-image-picker-clear button button-compact tr-field-button',
         ]);
         $html .= '</div>';
         $html .= Html::div([

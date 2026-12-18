@@ -7,11 +7,14 @@ use TypeRocket\Utility\Jobs\Interfaces\AllowOneInSchedule;
 use TypeRocket\Utility\Jobs\Interfaces\WithoutOverlapping;
 use TypeRocket\Core\Config;
 use TypeRocket\Core\Resolver;
+use TypeRocket\Utility\Data;
 use \ActionScheduler;
 use \ActionScheduler_Store;
 
 class Queue
 {
+    public const HOOK_PREFIX = 'typerocket_job.';
+
     protected static array $registered = [];
 
     /**
@@ -29,7 +32,7 @@ class Queue
      */
     protected static function runJobFromActionScheduler($hookName, $jobClass, $data, $actionId, \ActionScheduler_Action $action, $context)
     {
-        $data = tr_is_json($data) ? json_decode($data, true) : $data;
+        $data = Data::isJson($data) ? json_decode($data, true) : $data;
         $job = null;
 
         try {
@@ -57,6 +60,18 @@ class Queue
                 }
 
                 if( !empty($ids) && $job->willPostpone() ) {
+                    /**
+                     * A postponed job is due right away, so the same queue run can
+                     * claim it and postpone it again for as long as the other job is
+                     * in-progress. Return a number of seconds from this filter to
+                     * make postponed jobs wait before the next attempt.
+                     */
+                    $delay = (int) apply_filters('typerocket_job_postpone_delay', 0, $job, $actionId);
+
+                    if($delay > 0) {
+                        $time = max((int) $time, time() + $delay);
+                    }
+
                     $newActionId = static::addJob($job, $time);
                     $job->postponed($newActionId);
                     $message = sprintf( __('#%d job postponed as a new action #%d. Job %s only one can be in-progress at a time.', 'typerocket-core'), $actionId, $newActionId, $jobClass);
@@ -115,6 +130,11 @@ class Queue
      */
     public static function registerJob(string $jobClass)
     {
+        // Registering twice would hook the job twice and run it twice per action.
+        if(isset(static::$registered[$jobClass])) {
+            return;
+        }
+
         static::$registered[$jobClass] = $jobClass;
         $hook = 'typerocket_job.' . $jobClass;
 
@@ -179,58 +199,89 @@ class Queue
     }
 
     /**
-     * @return void
-     */
-    public static function removeJobsFailed(): void
-    {
-        static::removeJobsByStatus(['failed']);
-    }
-
-    /**
-     * @return void
-     */
-    public static function removeJobsCanceled(): void
-    {
-        static::removeJobsByStatus(['canceled']);
-    }
-
-    /**
-     * @return void
-     */
-    public static function removeJobsCompleted(): void
-    {
-        static::removeJobsByStatus(['complete']);
-    }
-
-    /**
-     * @return void
-     */
-    public static function removeJobsPending(): void
-    {
-        static::removeJobsByStatus(['pending']);
-    }
-
-    /**
-     * @return void
-     */
-    public static function removeJobsAll(): void
-    {
-        static::removeJobsByStatus(['pending', 'complete', 'failed', 'canceled']);
-    }
-
-    /**
-     * @param string[] $statuses
+     * @param bool $typeRocketOnly only remove TypeRocket jobs, not other plugins' actions
      *
      * @return void
      */
-    public static function removeJobsByStatus(array $statuses): void
+    public static function removeJobsFailed(bool $typeRocketOnly = false): void
     {
-        $actions = ActionScheduler::store()->query_actions([
+        static::removeJobsByStatus(['failed'], $typeRocketOnly);
+    }
+
+    /**
+     * @param bool $typeRocketOnly only remove TypeRocket jobs, not other plugins' actions
+     *
+     * @return void
+     */
+    public static function removeJobsCanceled(bool $typeRocketOnly = false): void
+    {
+        static::removeJobsByStatus(['canceled'], $typeRocketOnly);
+    }
+
+    /**
+     * @param bool $typeRocketOnly only remove TypeRocket jobs, not other plugins' actions
+     *
+     * @return void
+     */
+    public static function removeJobsCompleted(bool $typeRocketOnly = false): void
+    {
+        static::removeJobsByStatus(['complete'], $typeRocketOnly);
+    }
+
+    /**
+     * @param bool $typeRocketOnly only remove TypeRocket jobs, not other plugins' actions
+     *
+     * @return void
+     */
+    public static function removeJobsPending(bool $typeRocketOnly = false): void
+    {
+        static::removeJobsByStatus(['pending'], $typeRocketOnly);
+    }
+
+    /**
+     * @param bool $typeRocketOnly only remove TypeRocket jobs, not other plugins' actions
+     *
+     * @return void
+     */
+    public static function removeJobsAll(bool $typeRocketOnly = false): void
+    {
+        static::removeJobsByStatus(['pending', 'complete', 'failed', 'canceled'], $typeRocketOnly);
+    }
+
+    /**
+     * Remove actions by status
+     *
+     * Action Scheduler is shared with other plugins and this removes their
+     * actions too. Pass true for $typeRocketOnly to remove TypeRocket jobs only.
+     *
+     * @param string[] $statuses
+     * @param bool $typeRocketOnly only remove TypeRocket jobs, not other plugins' actions
+     *
+     * @return void
+     */
+    public static function removeJobsByStatus(array $statuses, bool $typeRocketOnly = false): void
+    {
+        $query = [
             'status' => $statuses,
             'per_page' => -1,
-        ]);
+        ];
+
+        if($typeRocketOnly) {
+            // Narrows the query. The hook is checked again below.
+            $query['search'] = static::HOOK_PREFIX;
+        }
+
+        $actions = ActionScheduler::store()->query_actions($query);
 
         foreach ( $actions as $action_id ) {
+            if($typeRocketOnly) {
+                $hook = (string) ActionScheduler::store()->fetch_action( $action_id )->get_hook();
+
+                if(!str_starts_with($hook, static::HOOK_PREFIX)) {
+                    continue;
+                }
+            }
+
             ActionScheduler::store()->delete_action( $action_id );
         }
     }

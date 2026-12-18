@@ -166,6 +166,8 @@ abstract class Registrable
      */
     public function getArgument($key)
     {
+        $key ??= '';
+
         if ( ! array_key_exists($key, $this->args)) {
             return null;
         }
@@ -184,7 +186,7 @@ abstract class Registrable
     public function setArgument($key, $value)
     {
 
-        $this->args[$key] = $value;
+        $this->args[$key ?? ''] = $value;
 
         return $this;
     }
@@ -198,6 +200,8 @@ abstract class Registrable
      */
     public function removeArgument($key)
     {
+        $key ??= '';
+
         if (array_key_exists($key, $this->args)) {
             unset($this->args[$key]);
         }

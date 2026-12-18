@@ -569,6 +569,7 @@ class Response implements JsonSerializable, \Stringable
      * @return array
      */
     public function getError($key) {
+        $key ??= '';
 
         $error = null;
 
@@ -589,7 +590,7 @@ class Response implements JsonSerializable, \Stringable
      */
     public function setError($key, $value)
     {
-        $this->errors[$key] = $value;
+        $this->errors[$key ?? ''] = $value;
         $this->setMessageType('error');
 
         return $this;
@@ -604,6 +605,8 @@ class Response implements JsonSerializable, \Stringable
      */
     public function removeError($key)
     {
+        $key ??= '';
+
         if(array_key_exists($key, $this->errors)) {
             unset($this->errors[$key]);
         }
@@ -625,7 +628,7 @@ class Response implements JsonSerializable, \Stringable
      */
     public function setData( $key, $data )
     {
-        $this->data[$key] = $data;
+        $this->data[$key ?? ''] = $data;
 
         return $this;
     }
@@ -679,6 +682,8 @@ class Response implements JsonSerializable, \Stringable
      */
     public function getData( $key = null )
     {
+        $key ??= '';
+
         if( array_key_exists($key, $this->data)) {
             return $this->data[$key];
         }

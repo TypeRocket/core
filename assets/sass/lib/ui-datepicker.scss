@@ -15,7 +15,7 @@
 
   .ui-datepicker-header {
     position:relative;
-    padding: .2em 0;
+    padding: 2px 0;
     border: 0;
     font-weight: bold;
     width: 100%;
@@ -26,10 +26,9 @@
 
   .ui-datepicker-prev,
   .ui-datepicker-next {
+    @include tr-field-icon-button;
     position: absolute;
     top: 2px;
-    width: 1.8em;
-    height: 1.8em;
     text-indent: -9999px;
     cursor: pointer;
   }
@@ -42,8 +41,7 @@
     content: '';
     display: block;
     border: 6px solid transparent;
-    margin-left: 3px;
-    margin-top: 6px;
+    margin-right: 6px;
     border-right-color: #999;
   }
 
@@ -51,8 +49,7 @@
     content: '';
     display: block;
     border: 6px solid transparent;
-    margin-right: 3px;
-    margin-top: 6px;
+    margin-left: 6px;
     border-left-color: #999;
   }
 
@@ -82,7 +79,7 @@
 
   .ui-datepicker-title {
     margin: 0 2.3em;
-    line-height: 1.8em;
+    line-height: var(--tr-field-control-size);
     text-align: center;
     font-weight: normal;
     color: #333
@@ -137,6 +134,7 @@
     cursor: pointer;
     padding: .2em .6em .3em .6em;
     width: auto;
+    min-block-size: var(--tr-field-control-size);
     overflow:visible;
   }
 

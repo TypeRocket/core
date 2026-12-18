@@ -29,11 +29,11 @@ namespace TypeRocket\Services
         }
 
         /**
-         * @param \TypeRocket\Pro\Utility\Mailers\MailDriver|null $driver
+         * @param MailDriver|null $driver
          *
-         * @return \TypeRocket\Pro\Utility\Mailers\MailDriver|null
+         * @return MailDriver|null
          */
-        public function driver(\TypeRocket\Pro\Utility\Mailers\MailDriver $driver = null)
+        public function driver(?MailDriver $driver = null)
         {
             if(func_num_args() == 0) {
                 return $this->driver;
@@ -67,16 +67,33 @@ namespace TypeRocket\Services
 
 namespace
 {
+    use TypeRocket\Core\Config;
     use TypeRocket\Services\MailerService;
 
-    function typerocket_mail_service_override_wp_mail($return, $args): bool
+    function typerocket_mail_service_override_wp_mail($return, $args): mixed
     {
-        $mailer = MailerService::getFromContainer();
+        if($return !== null) {
+            return $return;
+        }
 
-        return $mailer->send($args['to'], $args['subject'], $args['message'], $args['headers'], $args['attachments']);
+        $mailer = MailerService::getFromContainer();
+        if($mailer !== null && $mailer::class === MailerService::class) {
+            $driver = $mailer->driver();
+
+            if($driver !== null && method_exists($driver, 'sendWithFilteredWpMailArguments')) {
+                // An inherited hook could bypass a custom driver's send() override.
+                $method = new \ReflectionMethod($driver, 'sendWithFilteredWpMailArguments');
+                if($method->isPublic() && $method->getDeclaringClass()->getName() === $driver::class) {
+                    return $driver->sendWithFilteredWpMailArguments($args['to'], $args['subject'], $args['message'], $args['headers'], $args['attachments']);
+                }
+            }
+        }
+
+        return $mailer?->send($args['to'], $args['subject'], $args['message'], $args['headers'], $args['attachments']);
     }
 
-    if(\TypeRocket\Core\Config::get('mail.default')) {
+    // Existing mail configs enabled the override by setting a default driver.
+    if(Config::get('mail.default') && Config::get('mail.override_wp_mail', true)) {
         add_filter('pre_wp_mail', 'typerocket_mail_service_override_wp_mail', 0, 2);
     }
 }

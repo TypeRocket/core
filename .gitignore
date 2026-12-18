@@ -33,3 +33,10 @@ Thumbs.db
 .idea
 .vscode
 .fleet
+# UI tests. Baselines are made on each machine; see tests/ui/README.md
+/tests/ui/node_modules
+/tests/ui/test-results
+/tests/ui/playwright-report
+/tests/ui/.auth
+/tests/ui/.css-before
+/tests/ui/__screenshots__

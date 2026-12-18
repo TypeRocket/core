@@ -1,0 +1,113 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  phpunit:
+    name: PHPUnit (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: yes
+          MYSQL_DATABASE: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --user=root"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: json, mbstring, openssl, mysqli, pdo_mysql, redis, memcached
+          coverage: none
+          tools: composer:v2
+
+      - name: Create TypeRocket root install
+        run: |
+          composer create-project --prefer-dist typerocket/typerocket .
+          rm -rf vendor/typerocket/core
+
+      - name: Checkout core package
+        uses: actions/checkout@v7
+        with:
+          path: vendor/typerocket/core
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        working-directory: vendor/typerocket/core
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('vendor/typerocket/core/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Setup databases
+        run: |
+          mysql --host=127.0.0.1 --user=root --execute="SET NAMES utf8; CREATE DATABASE IF NOT EXISTS wordpress;"
+          mysql --host=127.0.0.1 --user=root --execute="SET NAMES utf8; CREATE DATABASE IF NOT EXISTS tr_v51_alt;"
+          mysql --host=127.0.0.1 --user=root --database=tr_v51_alt --execute="CREATE TABLE IF NOT EXISTS some_table (id INT, text_field VARCHAR(255));"
+
+      - name: Setup TypeRocket test install
+        run: vendor/typerocket/core/bin/setup-github-actions.sh
+        env:
+          DB_NAME: wordpress
+          DB_USER: root
+          DB_PASSWORD: ''
+          DB_HOST: 127.0.0.1
+          ALT_DB_NAME: tr_v51_alt
+
+      - name: Install and verify WordPress
+        run: |
+          ./wp-cli.phar core install --allow-root --path=wordpress --url=http://127.0.0.1 \
+            --title="TypeRocket Tests" --admin_user=tr-ci --admin_email=tests@example.test --skip-email --quiet
+          ./wp-cli.phar core is-installed --allow-root --path=wordpress
+          ./wp-cli.phar db check --allow-root --path=wordpress
+        env:
+          HTTP_HOST: 127.0.0.1
+
+      - name: Discover tests
+        working-directory: vendor/typerocket/core
+        run: |
+          pwd
+          php -v
+          test -f phpunit.xml
+          test -x vendor/bin/phpunit
+          php vendor/bin/phpunit --version
+          find tests -name '*Test.php' -print | sort
+          php vendor/bin/phpunit --configuration phpunit.xml --list-test-files tests
+          php vendor/bin/phpunit --configuration phpunit.xml --list-tests tests
+        env:
+          HTTP_HOST: 127.0.0.1
+
+      - name: Run tests
+        working-directory: vendor/typerocket/core
+        run: php vendor/bin/phpunit --configuration phpunit.xml --display-errors --display-warnings --display-deprecations --fail-on-empty-test-suite tests
+        env:
+          HTTP_HOST: 127.0.0.1

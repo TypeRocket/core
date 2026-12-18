@@ -3,9 +3,9 @@
 .tr-matrix-controls {
     margin-bottom: 20px;
 
-    select, select.matrix-select {
-        display: inline-block;
-        width: auto;
-        margin: 0 10px 0 0;
+    > select.matrix-select {
+        inline-size: auto;
+        max-inline-size: 100%;
+        margin: 0;
     }
 }

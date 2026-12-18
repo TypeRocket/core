@@ -2,6 +2,7 @@
 namespace TypeRocket\Elements\Fields;
 
 use TypeRocket\Elements\Traits\Limits;
+use TypeRocket\Html\Element;
 use TypeRocket\Html\Html;
 
 class Items extends Field implements ScriptField
@@ -69,7 +70,7 @@ class Items extends Field implements ScriptField
                 $list[] = Html::li(['class' => 'tr-items-list-item', 'tabindex' => '0'], [
                     '<a class="move tr-control-icon tr-control-icon-move"></a>',
                     Html::input( $this->inputType, $name.'[]', $this->sanitize($value, 'raw') ),
-                    Html::el('a', ['href' => $remove, 'class' => 'remove tr-control-icon tr-items-list-item-remove tr-control-icon-remove', 'title' => $remove_title]),
+                    Html::el('a', ['href' => $remove, 'class' => 'remove tr-control-icon tr-items-list-item-remove tr-control-icon-remove', 'title' => $remove_title, 'aria-label' => $remove_title]),
                 ]);
             }
         }
@@ -78,22 +79,23 @@ class Items extends Field implements ScriptField
         $html = $this->limit < 99999 ? "<p class=\"tr-field-help-top\">{$limit} {$this->limit}</p>" : '';
         $html .= (string) Html::input( 'hidden', $name, '0', $this->getAttributes() );
 
-        $add_buttom = $num_items < $this->limit ? $controls['add'] : $controls['limit'];
+        $add_button = $num_items < $this->limit ? $controls['add'] : $controls['limit'];
+        $add_class = $num_items < $this->limit ? '' : 'disabled ';
 
-        $prepend = Html::input('button', null, $add_buttom, [
-            'class' => ($num_items < $this->limit ? '' : 'disabled') . 'tr-items-list-button tr-items-prepend button',
+        $prepend = Element::fieldControlButton((string) $add_button, 'plus-alt2', [
+            'class' => $add_class . 'tr-items-list-button tr-items-prepend button button-compact tr-field-button',
             'data-add' => $controls['add'],
             'data-limit' => $controls['limit'],
         ]);
 
-        $append = Html::input('button', null, $add_buttom, [
-            'class' => ($num_items < $this->limit ? '' : 'disabled') . 'tr-items-list-button tr-items-append button',
+        $append = Element::fieldControlButton((string) $add_button, 'plus-alt2', [
+            'class' => $add_class . 'tr-items-list-button tr-items-append button button-compact tr-field-button',
             'data-add' => $controls['add'],
             'data-limit' => $controls['limit'],
         ]);
 
-        $clear = Html::input('button', null, $controls['clear'], [
-            'class' => 'tr-items-list-clear button',
+        $clear = Element::fieldControlButton((string) $controls['clear'], 'no-alt', [
+            'class' => 'tr-items-list-clear button button-compact tr-field-button',
         ]);
 
         $html .= Html::div(['class' => 'button-group'], [
