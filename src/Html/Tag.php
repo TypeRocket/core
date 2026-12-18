@@ -34,8 +34,6 @@ class Tag implements \Stringable
         if( in_array($this->tag, ['img', 'br', 'hr', 'input']) ) {
             $this->closed = true;
         }
-
-        return $this;
     }
 
     /**

@@ -96,7 +96,7 @@ class PostType extends Registrable
             $args['supports'] = array_keys(get_all_post_type_supports($this->id));
             $this->args = array_merge($args, $this->args, $settings);
 
-            return $this;
+            return;
         }
 
         // setup object for later use
@@ -135,8 +135,6 @@ class PostType extends Registrable
         if(class_exists( $model = \TypeRocket\Utility\Helper::modelClass($singular, false) ) ) {
             $this->setModelClass($model);
         }
-
-        return $this;
     }
 
     /**
