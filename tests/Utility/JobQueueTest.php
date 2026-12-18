@@ -814,7 +814,10 @@ class JobQueueTest extends TestCase
         $complete = JobQueuePlainJob::dispatch(['n' => 1]);
         $failed = JobQueueFailingJob::dispatch();
 
-        Queue::run();
+        // Set up both statuses independently of the queue runner's request time budget.
+        $runner = \ActionScheduler::runner();
+        $runner->process_action($complete);
+        $runner->process_action($failed);
 
         $canceled = JobQueueLoggingJob::dispatch([], time() + 3600);
         Queue::cancelJobs(JobQueueLoggingJob::class);
