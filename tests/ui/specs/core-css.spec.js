@@ -167,6 +167,67 @@ for (const scheme of env.schemes) {
       await expect(tabs).toHaveScreenshot(`tabs-top-hover-${scheme}.png`);
     });
 
+    test('narrow top tabs scroll and reveal the focused label', async ({ page }) => {
+      const tabs = page.locator('#fixture-tabs-top');
+      const list = tabs.locator('.tr-tabs');
+      const first = tabs.getByRole('link', { name: 'Top One' });
+      const last = tabs.getByRole('link', { name: 'Top Two' });
+      const backward = tabs.getByRole('button', { name: 'Scroll tabs backward' });
+      const forward = tabs.getByRole('button', { name: 'Scroll tabs forward' });
+
+      await expect(tabs.locator('.tr-tab-scroll')).toHaveCount(0);
+      const [firstTab, lastTab] = await Promise.all([first.boundingBox(), last.boundingBox()]);
+      // Leave room for one tab, the list padding, and the two scroll buttons.
+      const narrowWidth = Math.ceil(Math.max(firstTab.width, lastTab.width)) + 84;
+      const resize = width => tabs.evaluate((element, size) => {
+        element.style.maxWidth = size ? size + 'px' : '';
+      }, width);
+      const lastTabIsFullyVisible = async () => {
+        const viewport = await list.boundingBox();
+        const link = await last.boundingBox();
+        return link.x >= viewport.x - 1 && link.x + link.width <= viewport.x + viewport.width + 1;
+      };
+
+      await resize(narrowWidth);
+      await expect(backward).toHaveAttribute('aria-disabled', 'true');
+      await expect(forward).toHaveAttribute('aria-disabled', 'false');
+      await expect.poll(async () => (await first.boundingBox()).height).toBe(firstTab.height);
+
+      await forward.press('Enter');
+      await expect.poll(() => list.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+      await expect(backward).toHaveAttribute('aria-disabled', 'false');
+
+      await last.focus();
+      await expect.poll(lastTabIsFullyVisible).toBe(true);
+      const dragTab = await last.boundingBox();
+      const dragX = dragTab.x + dragTab.width / 2;
+      const dragY = dragTab.y + dragTab.height / 2;
+      await page.mouse.move(dragX, dragY);
+      await page.mouse.down();
+      const start = await list.evaluate(element => element.scrollLeft);
+      await page.mouse.move(dragX + 32, dragY, { steps: 8 });
+      await page.mouse.up();
+      await expect.poll(() => list.evaluate(element => element.scrollLeft)).toBeLessThan(start);
+      await expect(tabs.locator('[name="tr[top_one_text]"]')).toBeVisible();
+
+      await backward.press('Space');
+      await first.focus();
+      await page.keyboard.press('Tab');
+      await expect(last).toBeFocused();
+      await expect.poll(lastTabIsFullyVisible).toBe(true);
+      await resize(narrowWidth - 5);
+      await expect.poll(lastTabIsFullyVisible).toBe(true);
+      await expect(tabs).toHaveScreenshot(`tabs-top-overflow-${scheme}.png`);
+
+      await page.keyboard.press('Enter');
+      await expect(tabs.locator('[name="tr[top_two_text]"]')).toBeVisible();
+      await first.click();
+      await expect(tabs.locator('[name="tr[top_one_text]"]')).toBeVisible();
+      await resize(null);
+      await expect(forward).toBeHidden();
+      await expect(tabs.locator('[name="tr[top_one_text]"]')).toBeVisible();
+    });
+
     test('colours', async ({ page }) => {
       const colours = {
         maxlength: await computed(page, '#tr-core-ui-fixture .tr-maxlength span', ['color']),

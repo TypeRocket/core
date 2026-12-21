@@ -121,9 +121,68 @@ add_action('typerocket_loaded', function () {
         }
     }
 
+    class TrCoreUiScrollTabs extends \TypeRocket\Elements\Fields\Field
+    {
+        protected function init()
+        {
+            $this->setType('fixture_tabs');
+        }
+
+        public function getString()
+        {
+            $form = $this->getForm();
+            $tabs = tr_tabs()->layoutTop();
+            $tabs->tab('Content', 'edit', [$form->text('Tab Content')]);
+            $tabs->tab('Calls to Action', 'admin-links');
+            $tabs->tab('Layout and Design', 'art');
+            $tabs->tab('Advanced Settings', 'admin-generic', [$form->text('Tab Settings')]);
+            return (string) $tabs;
+        }
+    }
+
+    class TrCoreUiTabsPanel extends \TypeRocket\Template\Component
+    {
+        protected $title = 'Tabbed panel';
+
+        public function fields()
+        {
+            echo $this->form()->custom(new TrCoreUiScrollTabs('Tab Strip'));
+        }
+    }
+
     add_filter('typerocket_component_class', static function ($class, $type) {
-        return $type === 'tr_ui_button_panel' ? TrCoreUiButtonPanel::class : $class;
+        return match ($type) {
+            'tr_ui_button_panel' => TrCoreUiButtonPanel::class,
+            'tr_ui_tabs_panel' => TrCoreUiTabsPanel::class,
+            default => $class,
+        };
     }, 10, 2);
+
+    add_filter('typerocket_repeater_item_controls', static function ($controls, $field) {
+        if ($field->getName() === 'scroll_tab_rows') {
+            $controls['clone'] = [
+                'class' => 'tr-repeater-clone tr-control-icon tr-control-icon-clone',
+                'title' => 'Duplicate',
+            ];
+        }
+        return $controls;
+    }, 10, 2);
+
+    $scrollTabs = static function () {
+        $form = (new \TypeRocket\Elements\BaseForm())->setModel([
+            'scroll_tab_rows' => [170000000001 => ['tab_content' => 'Saved content']],
+        ]);
+        echo '<div id="fixture-scroll-tabs" class="typerocket-container" style="max-width: 19rem">';
+        echo $form->repeater('Scroll Tab Rows')->setFields([
+            $form->custom(new TrCoreUiScrollTabs('Tab Strip')),
+            $form->repeater('Nested Tab Rows')->setFields([$form->custom(new TrCoreUiScrollTabs('Nested Strip'))]),
+        ]);
+        echo $form->matrix('Scroll Tab Matrix')->setOptions(['tr_ui_tabs_panel']);
+        echo '</div>';
+    };
+
+    (new \TypeRocket\Register\Page('TrCoreUi', 'scrolltabs', 'TR Scroll Tabs Fixture', ['view' => $scrollTabs]))
+        ->addToRegistry();
 
     $buttons = static function () {
         $form = (new \TypeRocket\Elements\BaseForm())->setModel(new TrCoreUiFixtureModel());

@@ -7,12 +7,14 @@ import { color_picker } from './fn/color-picker.js';
 import { chosen } from './fn/chosen.js';
 import { wp_editor_init } from './fn/editor.js';
 import { tabs } from './fn/tabs.js';
+import { scrollableTabs } from './fn/scrollable-tabs.js';
 import { date_picker } from './fn/date_picker.js';
 import { sorting } from './fn/sorting.js';
 
 ;jQuery(function($) {
 
     tr_editor_height();
+    scrollableTabs();
 
     [sorting, date_picker, color_picker, chosen].forEach(function(caller) {
         caller($(document));

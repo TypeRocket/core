@@ -90,12 +90,126 @@
         }
     }
 
+    > .tr-tabbed-sections {
+        min-width: 0;
+
+        > .tr-tabs {
+            overflow-x: auto;
+            overscroll-behavior-inline: contain;
+
+            > li {
+                flex: none;
+            }
+
+            > li > .tr-tab-link {
+                white-space: nowrap;
+
+                em {
+                    white-space: normal;
+                }
+            }
+        }
+
+        > .tr-tab-scroll {
+            display: none;
+        }
+
+        &.tr-tabs-overflow {
+            display: grid;
+            grid-template-columns: 32px minmax(0, 1fr) 32px;
+
+            > .tr-tabs {
+                cursor: grab;
+                scrollbar-width: none;
+                user-select: none;
+
+                > li > .tr-tab-link {
+                    cursor: inherit;
+                }
+
+                &.tr-tabs-dragging {
+                    cursor: grabbing;
+                }
+            }
+
+            > .tr-tabs > li > .tr-tab-link:focus-visible {
+                outline: 2px solid var(--tr-profile-color, #3858e9);
+                outline-offset: -2px;
+            }
+
+            > .tr-tab-scroll {
+                position: relative;
+                display: grid;
+                place-items: center;
+                min-width: 0;
+                padding: 0;
+                border: 0;
+                color: #555;
+                background: rgba(222, 222, 222, 0.49);
+                box-shadow: inset 0 -1px 0 0 $gray_border;
+                cursor: pointer;
+
+                &::after {
+                    content: '';
+                    position: absolute;
+                    inset-block: 0 1px;
+                    width: 6px;
+                    pointer-events: none;
+                }
+
+                &.tr-tab-scroll-start::after {
+                    inset-inline-end: 0;
+                    background: linear-gradient(to left, rgba(0, 0, 0, 0.18), transparent);
+                }
+
+                &.tr-tab-scroll-end::after {
+                    inset-inline-start: 0;
+                    background: linear-gradient(to right, rgba(0, 0, 0, 0.18), transparent);
+                }
+
+                &:dir(rtl) {
+                    .dashicons,
+                    &::after {
+                        transform: scaleX(-1);
+                    }
+                }
+
+                &[aria-disabled='true'] {
+                    color: #777;
+                    cursor: default;
+
+                    &::after {
+                        opacity: 0;
+                    }
+                }
+
+                &:hover:not([aria-disabled='true']),
+                &:focus-visible {
+                    color: var(--tr-profile-color, #3858e9);
+                }
+
+                &:focus-visible {
+                    outline: 2px solid currentColor;
+                    outline-offset: -2px;
+                }
+            }
+        }
+    }
+
     &.tr-tabs-layout-top-enclosed {
         background: #fff;
         border: 1px solid $gray_border;
         margin-top: 10px;
 
         > .tr-tabbed-sections {
+            &.tr-tabs-overflow {
+                margin-bottom: 10px;
+
+                > .tr-tabs {
+                    margin-bottom: 0;
+                }
+            }
+
             .tr-tabs {
                 margin-bottom: 10px;
 
