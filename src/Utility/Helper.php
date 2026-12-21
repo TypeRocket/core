@@ -150,14 +150,25 @@ class Helper
     }
 
     /**
-     * Get Numeric Hash
-     *
-     * This is not a real uuid. Will only generate a unique id per process.
+     * Get a numeric ID scoped to the current PHP request.
      *
      * @return string
      */
     public static function hash() {
         return wp_unique_id(time());
+    }
+
+    /**
+     * Generate a numeric row key for a Builder or Matrix component.
+     *
+     * Keep the timestamp and decimal suffix format of hash() for existing
+     * callers and cloning. Use a random suffix across separate requests.
+     *
+     * @return string
+     */
+    public static function componentRowKey(): string
+    {
+        return time() . random_int(100000, 999999);
     }
 
     /**

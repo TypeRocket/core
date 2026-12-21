@@ -7,8 +7,13 @@ use TypeRocket\Utility\Helper;
 class FormLocator
 {
     /**
-     * @param $group
-     * @param $type
+     * Build the form for a new Builder or Matrix component.
+     *
+     * Keep the submitted form prefix and parent group when assigning the
+     * component's row key.
+     *
+     * @param string $group The Builder or Matrix field group.
+     * @param string $type The registered component key.
      *
      * @return BaseForm
      */
@@ -16,7 +21,7 @@ class FormLocator
     {
         $formGroup = $_POST['form_group'] ?? null;
         $prefix = $_POST['_tr_form_prefix'] ?? null;
-        $index = Helper::hash();
+        $index = Helper::componentRowKey();
 
         $form_class = \TypeRocket\Core\Config::get('app.class.form', BaseForm::class);
         /** @var BaseForm $form */
