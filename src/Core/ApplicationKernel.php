@@ -169,6 +169,8 @@ namespace TypeRocket\Core
 namespace
 {
     use TypeRocket\Core\ApplicationKernel;
+    use TypeRocket\Http\RouteTemplate;
+    use TypeRocket\Http\Template;
 
     /**
      * Get Constant Variable
@@ -194,6 +196,40 @@ namespace
     function typerocket_autoload_psr4(array &$map = [], $prepend = false)
     {
         ApplicationKernel::autoloadPsr4(...func_get_args());
+    }
+
+    // Older Pro packages load these helper names through Composer before the application boots.
+    if(!function_exists('tr_route_template')) {
+        /**
+         * Create a route for a name in WordPress's template hierarchy.
+         *
+         * @return RouteTemplate
+         */
+        function tr_route_template()
+        {
+            return new RouteTemplate();
+        }
+    }
+
+    if(!function_exists('tr_template_router')) {
+        /**
+         * Run a controller from an existing WordPress template, or return its template dispatcher.
+         *
+         * @param callable|array|string|null $handler Controller action or callback.
+         * @param array $args Arguments for the handler method.
+         * @param array $construct Arguments for the controller constructor.
+         * @param array $middleware Middleware classes or groups.
+         * @return Template|null
+         */
+        function tr_template_router($handler = null, $args = [], $construct = [], $middleware = [])
+        {
+            if($handler) {
+                Template::respond($handler, $args, $construct, $middleware);
+                return null;
+            }
+
+            return new Template();
+        }
     }
 
     /**

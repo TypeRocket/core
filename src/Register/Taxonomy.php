@@ -19,6 +19,7 @@ class Taxonomy extends Registrable
     protected $postTypes = [];
     protected $modelClass = WPTerm::class;
     protected $form = [];
+    protected $templateRoute;
 
     protected $existing = null;
     protected $hooksAttached = false;
@@ -142,6 +143,46 @@ class Taxonomy extends Registrable
     public function getModelClass()
     {
         return $this->modelClass;
+    }
+
+    /**
+     * Use a template route handler for this taxonomy's public term archives.
+     *
+     * @param callable|array|string|null $handler Controller action or callback.
+     * @return $this
+     */
+    public function setTemplateRoute($handler)
+    {
+        $this->templateRoutingOverrides = null;
+        $this->templateRoute = $handler;
+        $this->refreshTemplateRoutes();
+
+        return $this;
+    }
+
+    /**
+     * Apply the configured handler using the taxonomy registered with WordPress.
+     *
+     * @return void
+     */
+    protected function refreshTemplateRoutes(): void
+    {
+        $taxonomy = get_taxonomy($this->id);
+        $handlers = [];
+
+        if($taxonomy && is_taxonomy_viewable($taxonomy)) {
+            $handler = $this->templateRoutingOverrides === null ? $this->templateRoute : ($this->getTemplateControllerHandlers(['archive'])['archive'] ?? null);
+            if($handler) {
+                $slug = match ($taxonomy->name) {
+                    'category' => 'category',
+                    'post_tag' => 'tag',
+                    default => 'taxonomy-' . $taxonomy->name,
+                };
+                $handlers[$slug] = $handler;
+            }
+        }
+
+        $this->applyTemplateRoutes($handlers);
     }
 
     /**
@@ -497,7 +538,10 @@ class Taxonomy extends Registrable
         }
 
         do_action('typerocket_register_taxonomy_' . $this->id, $this );
-        register_taxonomy( $this->id, $this->postTypes, $this->args );
+        $taxonomy = register_taxonomy( $this->id, $this->postTypes, $this->args );
+        if($taxonomy instanceof \WP_Taxonomy && ($this->templateRoute || $this->templateRoutingOverrides !== null)) {
+            $this->refreshTemplateRoutes();
+        }
         $this->resource['object'] = $this;
         Registry::addTaxonomyResource($this->id, $this->resource);
         $this->attachHooks();

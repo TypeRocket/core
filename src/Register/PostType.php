@@ -24,6 +24,7 @@ class PostType extends Registrable
     protected $primaryColumn = null;
     protected $metaBoxes = [];
     protected $archiveQuery = [];
+    protected $templateRoutes = [];
     protected $archiveQueryTaxonomies = false;
     protected $icon = null;
     protected $existing = null;
@@ -162,6 +163,48 @@ class PostType extends Registrable
     public function getModelClass()
     {
         return $this->modelClass;
+    }
+
+    /**
+     * Use template route handlers for public single posts and the post type archive.
+     *
+     * @param callable|array|string|null $single Handler for individual posts.
+     * @param callable|array|string|null $archive Handler for the archive, when WordPress enables it.
+     * @return $this
+     */
+    public function setTemplateRoutes($single = null, $archive = null)
+    {
+        $this->templateRoutingOverrides = null;
+        $this->templateRoutes = array_filter(['single' => $single, 'archive' => $archive]);
+        $this->refreshTemplateRoutes();
+
+        return $this;
+    }
+
+    /**
+     * Apply the configured handlers using the post type registered with WordPress.
+     *
+     * @return void
+     */
+    protected function refreshTemplateRoutes(): void
+    {
+        $postType = get_post_type_object($this->id) ?? get_post_type_object(sanitize_key((string) $this->id));
+        $handlers = [];
+
+        if($postType && is_post_type_viewable($postType)) {
+            $routes = $this->templateRoutingOverrides === null ? $this->templateRoutes : $this->getTemplateControllerHandlers(['single', 'archive']);
+            $id = $postType->name;
+            if(isset($routes['single'])) {
+                $slug = in_array($id, ['page', 'attachment'], true) ? $id : 'single-' . $id;
+                $handlers[$slug] = $routes['single'];
+            }
+
+            if($postType->has_archive && isset($routes['archive'])) {
+                $handlers['archive-' . $id] = $routes['archive'];
+            }
+        }
+
+        $this->applyTemplateRoutes($handlers);
     }
 
     /**
@@ -1012,7 +1055,10 @@ class PostType extends Registrable
         $supports = array_filter(array_unique(array_merge($this->args['supports'] ?: [], $this->metaBoxes)));
         $this->args['supports'] = $this->featureless && empty($supports) ? false : $supports;
         do_action('typerocket_post_type_register_' . $this->id, $this);
-        register_post_type( $this->id, $this->args );
+        $postType = register_post_type( $this->id, $this->args );
+        if($postType instanceof WP_Post_Type && ($this->templateRoutes || $this->templateRoutingOverrides !== null)) {
+            $this->refreshTemplateRoutes();
+        }
         $this->resource['object'] = $this;
         Registry::addPostTypeResource($this->id, $this->resource);
         $this->attachHooks();

@@ -1,12 +1,73 @@
 <?php
 namespace TypeRocket\Register;
 
+use ReflectionClass;
+use TypeRocket\Services\TemplateRouter;
+use TypeRocket\Utility\Helper;
 use TypeRocket\Utility\Sanitize;
 
 trait Resourceful
 {
     protected $templates = null;
     protected $resource = null;
+    protected ?array $templateRoutingOverrides = null;
+    protected array $registeredTemplateRoutes = [];
+
+    /**
+     * Route the resource's public templates to its controller by convention.
+     *
+     * @param array $overrides Optional handlers keyed by action. A null handler leaves the template to WordPress.
+     * @return $this
+     */
+    public function enableTemplateBypassRouting(array $overrides = [])
+    {
+        $this->templateRoutingOverrides = $overrides;
+        $this->refreshTemplateRoutes();
+
+        return $this;
+    }
+
+    /**
+     * Find public controller actions for the requested templates.
+     *
+     * @param string[] $actions The actions this resource supports.
+     * @return array Handlers keyed by action.
+     */
+    protected function getTemplateControllerHandlers(array $actions): array
+    {
+        $resource = $this->getResource('singular');
+        $controller = Helper::controllerClass($resource . '_template', false);
+        if(!class_exists($controller)) {
+            $controller = $this->getResource('controller') ?? Helper::controllerClass($resource, false);
+        }
+
+        $class = is_string($controller) && class_exists($controller) ? new ReflectionClass($controller) : null;
+        $handlers = $this->templateRoutingOverrides ?? [];
+
+        if($class && $class->isInstantiable()) {
+            foreach ($actions as $action) {
+                if(!array_key_exists($action, $handlers) && $class->hasMethod($action) && $class->getMethod($action)->isPublic()) {
+                    $handlers[$action] = [$controller, $action];
+                }
+            }
+        }
+
+        return $handlers;
+    }
+
+    /**
+     * Apply the route handlers owned by this registrable resource.
+     *
+     * @param array $handlers Handlers keyed by WordPress template name.
+     * @return void
+     */
+    protected function applyTemplateRoutes(array $handlers): void
+    {
+        if(($handlers || $this->registeredTemplateRoutes)
+            && ($router = TemplateRouter::getFromContainer()) instanceof TemplateRouter) {
+            $this->registeredTemplateRoutes = $router->replaceResourceRoutes($this->registeredTemplateRoutes, $handlers);
+        }
+    }
 
     /**
      * Set the Registrable ID for WordPress to use. Don't use reserved names.

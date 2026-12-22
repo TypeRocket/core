@@ -1,7 +1,7 @@
 <?php
 namespace {{namespace}};
 
-use TypeRocket\Pro\Controllers\TemplateController;
+use TypeRocket\Controllers\TemplateController;
 
 class {{controller}} extends TemplateController
 {
