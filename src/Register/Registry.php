@@ -247,10 +247,11 @@ class Registry
             foreach(['single', 'archive', 'page'] as $template_hook) {
                 if(!empty($custom_templates[$template_hook])) {
                     add_filter($template_hook . '_template', Closure::bind(function($template, $type) use ($custom_templates) {
-                        /** @var WP_Post $post */
-                        global $post;
+                        $matches = $type === 'archive'
+                            ? is_post_type_archive($this->getId())
+                            : is_singular($this->getId());
 
-                        if($post->post_type == $this->getId()) {
+                        if($matches) {
                             $template = $custom_templates[$type];
                         }
 
