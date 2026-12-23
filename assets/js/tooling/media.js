@@ -1,3 +1,5 @@
+import { tr_add_button_toggle_limit } from './fn/tr-helpers.js';
+
 const { __ } = wp.i18n;
 
 ;jQuery(document).ready(function($) {
@@ -88,8 +90,12 @@ const { __ } = wp.i18n;
     }
 
     const initializeImages = root => {
-        $(root).find('.tr-image-single').each((_, item) => imageActions(item));
+        $(root).find('.tr-image-single').each((_, item) => {
+            if (!item.closest('.tr-repeater-group-template')) imageActions(item);
+        });
         $(root).find('.tr-image-modes').each((_, modes) => {
+            if (modes.closest('.tr-repeater-group-template') || $.data(modes, 'trImageReady')) return;
+            $.data(modes, 'trImageReady', true);
             clearImageFeedback(modes);
             updateImageSync(modes);
         });
@@ -254,15 +260,20 @@ const { __ } = wp.i18n;
     function updateGallery(list) {
         const count = list.children.length;
         const limit = Number(list.dataset.limit);
-        const status = list.nextElementSibling;
+        const controls = list.previousElementSibling;
+        const input = controls.previousElementSibling;
+        // Older Pro markup put the status after the gallery.
+        const status = input.previousElementSibling?.matches('.tr-gallery-count')
+            ? input.previousElementSibling : list.nextElementSibling;
         if (status?.matches('.tr-gallery-count')) {
             status.textContent = wp.i18n.sprintf(status.dataset.format, count, limit);
         }
-        const controls = list.previousElementSibling;
         if (list.hasAttribute('data-limit')) {
-            controls.querySelector('.tr-gallery-picker-button').disabled = count >= limit;
+            const add = controls.querySelector('.tr-gallery-picker-button');
+            add.disabled = count >= limit;
+            if (add.hasAttribute('data-add')) tr_add_button_toggle_limit($(add), add.disabled);
         }
-        $(controls).prev().trigger('change');
+        $(input).trigger('change');
     }
 
     let set_gallery_uploader = function(button, list) {

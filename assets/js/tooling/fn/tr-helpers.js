@@ -62,95 +62,61 @@ export function tr_apply_repeater_callbacks($group_template) {
     return $group_template;
 }
 
-export function tr_replace_repeater_hash($group_template, replacement_id) {
-    let nameParse = function(string, hash, id) {
-        return string.replace(id, hash);
+export function tr_replace_repeater_hash($group_template, replacement_id, owner) {
+    const hash = tr_hash();
+    // Qualify the key in input names, dot paths and generated label IDs.
+    // Replacing a bare numeric index can rewrite a parent key or the field ID.
+    const path = owner?.split('.').slice(1);
+    const prefixes = path && ['[' + path.join('][') + '][', path.join('.') + '.', path.join('_') + '_'];
+    const nameParse = value => {
+        if (!prefixes) return value.replace(replacement_id, hash);
+        for (const prefix of prefixes) {
+            const key = prefix + replacement_id;
+            if (value.includes(key)) return value.replace(key, () => prefix + hash);
+        }
+        return value;
     };
 
-    let hash = tr_hash();
-    // only data in template file
-    let data_name_filtered = $group_template.find('.tr-repeater-group-template [data-tr-name]');
-    let dev_notes = $group_template.find('.dev .field span');
-    let attr_name = $group_template.find('[name]');
-    let tr_component = $group_template.find('[data-tr-component]');
-
-    let data_name = $group_template.find('[data-tr-name]');
-    let data_group = $group_template.find('[data-tr-group]');
-    let data_tr_id = $group_template.find('[id^="tr_field_"],.tr-form-field-help[id]');
-    let data_context = $group_template.find('[data-tr-context]');
-    let data_tr_field = $group_template.find('[data-tr-field]');
-    let data_tr_for = $group_template.find('.tr-label[for], .tr-toggle-box-label[for]');
-
-    $(data_context).each(function() {
-        let name = nameParse($(this).attr('data-tr-context'), hash, replacement_id);
-        $(this).attr('data-tr-context', name);
+    const rewrite = (selector, attribute) => {
+        $group_template.find(selector).each(function() {
+            this.setAttribute(attribute, nameParse(this.getAttribute(attribute)));
+        });
+    };
+    rewrite('[data-tr-context]', 'data-tr-context');
+    rewrite('[data-tr-field]', 'data-tr-field');
+    rewrite('[data-tr-group]', 'data-tr-group');
+    rewrite('[id^="tr_field_"], .tr-form-field-help[id]', 'id');
+    rewrite('.tr-label[for], .tr-toggle-box-label[for]', 'for');
+    rewrite('.tr-label[aria-describedby], .tr-toggle-box-label[aria-describedby]', 'aria-describedby');
+    rewrite('[name]', 'name');
+    $group_template.find('.dev .field span').each(function() {
+        $(this).html(nameParse($(this).html()));
     });
 
     if($group_template.attr('data-tr-component')) {
         $group_template.attr('data-tr-component', 'tr-clone-hash-parent-' + tr_hash())
     }
 
-    $(tr_component).each(function() {
+    $group_template.find('[data-tr-component]').each(function() {
         let lookup = $(this).attr('data-tr-component');
         let hash = 'tr-clone-hash-' + tr_hash();
         let tile = $group_template.find('[data-tr-component-tile='+lookup+']').first();
         $(this).attr('data-tr-component', hash);
-        // console.log(hash);
         if(tile) {
             tile.attr('data-tr-component-tile', hash);
         }
     });
 
-    $(data_tr_id).each(function() {
-        let name = nameParse($(this).attr('id'), hash, replacement_id);
-        $(this).attr('id', name);
-    });
-
-    $(data_tr_for).each(function() {
-        let name = nameParse($(this).attr('for'), hash, replacement_id),
-            by = $(this).attr('aria-describedby') || false;
-
-        $(this).attr('for', name);
-
-        if(by) {
-            name = nameParse(by, hash, replacement_id);
-            $(this).attr('aria-describedby', name);
+    // Keep descendant templates masked throughout the rewrite. Only controls in
+    // the activated row may acquire a name before the field callbacks run.
+    $group_template.find('[data-tr-name]').each(function() {
+        const name = nameParse(this.getAttribute('data-tr-name'));
+        if (this.closest('.tr-repeater-group-template') || this.matches('.tr-items-list')) {
+            this.setAttribute('data-tr-name', name);
+        } else {
+            this.setAttribute('name', name);
+            this.removeAttribute('data-tr-name');
         }
-    });
-
-    $(data_tr_field).each(function() {
-        let name = nameParse($(this).attr('data-tr-field'), hash, replacement_id);
-        $(this).attr('data-tr-field', name);
-    });
-
-    $(dev_notes).each(function() {
-        let name = nameParse($(this).html(), hash, replacement_id);
-        $(this).html(name);
-    });
-
-    $(data_group).each(function() {
-        let name = nameParse($(this).attr('data-tr-group'), hash, replacement_id);
-        $(this).attr('data-tr-group', name);
-    });
-
-    // used when cloning existing element
-    $(attr_name).each(function() {
-        let name = nameParse($(this).attr('name'), hash, replacement_id);
-        $(this).attr('name', name);
-        $(this).attr('data-tr-name', null);
-    });
-
-    // used when repeater templates are cloned
-    $(data_name).each(function() {
-        let name = nameParse($(this).attr('data-tr-name'), hash, replacement_id);
-        $(this).attr('name', name);
-        $(this).attr('data-tr-name', null);
-    });
-
-    // remove name attr from template fields
-    $(data_name_filtered).each(function() {
-        $(this).attr('data-tr-name', $(this).attr('name'));
-        $(this).attr('name', null);
     });
 
     tr_apply_repeater_callbacks($group_template);

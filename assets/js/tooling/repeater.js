@@ -42,8 +42,16 @@ export function tr_repeater() {
 
             if( !tr_repeater_limit(limit, $fields, 1) ) {
                 let $el_clone = $group.clone();
-                let clone_hash = tr_repeater_get_hash($el_clone);
-                tr_replace_repeater_hash($el_clone, clone_hash);
+                // The owning context identifies the correct key even for nested
+                // arrays like sections[0][entries][0]. Builders use the legacy lookup.
+                const owner = $group.closest('.tr-repeater').closest('[data-tr-context]').attr('data-tr-context');
+                const context = $el_clone.find('[data-tr-context]').first().attr('data-tr-context');
+                if (owner && context?.startsWith(owner + '.')) {
+                    const key = context.slice(owner.length + 1).split('.')[0];
+                    tr_replace_repeater_hash($el_clone, key, owner);
+                } else {
+                    tr_replace_repeater_hash($el_clone, tr_repeater_get_hash($el_clone));
+                }
                 tr_repeater_clone_select($group, $el_clone);
                 get_group(this).after($el_clone);
 
@@ -93,7 +101,9 @@ export function tr_repeater() {
 
     });
 
-    $(document).on('click keydown', '.tr-repeater-collapse', function(e) {
+    // The list also carries .tr-repeater-collapse while individual rows are expanded.
+    // Only the row control should cancel the browser's default click or key behavior.
+    $(document).on('click keydown', '.tr-repeater-controls > .tr-repeater-collapse', function(e) {
         let $group, $group_parent, is_expanded, is_collapsed;
 
         if(e.keyCode && e.keyCode !== 13 && e.keyCode !== 32) {

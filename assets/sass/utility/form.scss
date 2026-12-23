@@ -71,7 +71,6 @@
     .wp-color-result.button {
         color: var(--tr-profile-color);
         border-color: currentColor;
-        font-size: 13px;
     }
 
     .wp-color-result-text {
@@ -95,6 +94,11 @@
     .button:is(.wp-color-result, .wp-picker-clear, .wp-picker-default) {
         min-block-size: var(--tr-field-control-size);
         margin: 0;
+        font-size: 13px;
+
+        @media screen and (max-width: 782px) {
+            font-size: 14px;
+        }
     }
 
     :is(.wp-color-result-text, .button.wp-picker-clear, .button.wp-picker-default) {

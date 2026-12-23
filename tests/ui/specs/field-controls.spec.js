@@ -99,6 +99,12 @@ test('field controls survive a grouped repeater insert, clone, and form round tr
     const overlay = form.locator('[name="tr[overlay]"]');
     const opacity = form.getByRole('slider', { name: 'Opacity' }).first();
     await expect(opacity).toHaveValue('50');
+    const centers = await opacity.evaluate(slider => {
+        const picker = slider.closest('.wp-picker-container');
+        return [...picker.querySelectorAll('.wp-color-result, .tr-color-opacity, .tr-color-opacity input, .tr-color-opacity span')]
+            .map(node => node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2);
+    });
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(0.5);
     await opacity.press('Home');
     await expect(overlay).toHaveValue('#3858e900');
     await opacity.press('End');

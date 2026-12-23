@@ -44,11 +44,15 @@ $.fn.extend({
 export function sorting(obj) {
     let $items_list, $repeater_fields, $gallerySort, $sortableLinks, $builder_fields;
     if ($.isFunction($.fn.sortable)) {
-        $gallerySort = $(obj).find('.tr-gallery-list');
-        $sortableLinks = $(obj).find('.tr-search-selected-multiple');
-        $items_list = $(obj).find('.tr-items-list');
-        $repeater_fields = $(obj).find('.tr-repeater-fields');
-        $builder_fields = $(obj).find('.tr-components');
+        // Clones carry the ui-sortable class, but not the widget or its keyboard handler.
+        const pending = selector => $(obj).find(selector).filter(function() {
+            return !this.closest('.tr-repeater-group-template') && !$.data(this, 'ui-sortable');
+        });
+        $gallerySort = pending('.tr-gallery-list');
+        $sortableLinks = pending('.tr-search-selected-multiple');
+        $items_list = pending('.tr-items-list');
+        $repeater_fields = pending('.tr-repeater-fields');
+        $builder_fields = pending('.tr-components');
         if ($gallerySort.length > 0) {
             $gallerySort.ksortable({
                 placeholder: "tr-sortable-placeholder tr-gallery-item",

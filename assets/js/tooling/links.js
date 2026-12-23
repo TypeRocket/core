@@ -18,10 +18,6 @@ const { __ } = wp.i18n;
         let config = get_the_json($(this).attr('data-search-config'));
         linkList = that.next();
 
-        this[0].addEventListener("search", function(event) {
-            linkList.html('');
-        });
-
         linkList.html('');
         linkList.append('<li class="tr-search-result-title">'+__('Searching...', 'typerocket-domain')+'</li>');
         search = this.val().trim();
@@ -44,6 +40,7 @@ const { __ } = wp.i18n;
             taxonomy: taxonomy,
             s: search
         }, (data) => {
+            if (that.val().trim() !== search) return;
 
             let selectList = that.parent().next();
             let inputName = selectList.siblings('.tr-search-controls').find('.tr-field-hidden-input').first().attr('name');

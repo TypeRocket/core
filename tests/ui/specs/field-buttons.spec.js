@@ -234,11 +234,14 @@ test('uses compact sizes across Core field controls and the default size for sub
   await expect(colorText).toHaveCSS('color', border);
   await color.locator('.wp-color-result').click();
   await expectCompactControls(color, ['.wp-picker-default']);
+  const buttonSize = await colorText.evaluate(node => getComputedStyle(node).fontSize);
+  await expect(color.locator('.wp-picker-default')).toHaveCSS('font-size', buttonSize);
   await expect(color).toHaveScreenshot('color-picker-buttons-modern.png');
   await color.locator('.wp-color-result').click();
   const customColor = pickers.locator('.wp-picker-container').last();
   await customColor.locator('.wp-color-result').click();
   await expectCompactControls(customColor, ['.wp-picker-clear']);
+  await expect(customColor.locator('.wp-picker-clear')).toHaveCSS('font-size', buttonSize);
   await customColor.locator('.wp-color-result').click();
   const date = pickers.locator('.tr-date-picker');
   await expect(date).toHaveClass(/\bhasDatepicker\b/);

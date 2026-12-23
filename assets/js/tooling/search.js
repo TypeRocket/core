@@ -21,12 +21,6 @@ $.fn.TypeRocketSearch = function(type, taxonomy, model, url, map) {
     let linkList = that.next().next().next();
     let config = get_the_json(that.attr('data-search-config'));
 
-    // URL field is not an <input type="search" /> by default
-    // but just in case type is set to search keep this.
-    this[0].addEventListener("search", function(event) {
-        linkList.html('');
-    });
-
     linkList.html('');
     linkList.append('<li class="tr-search-result-title">'+__('Searching...', 'typerocket-domain')+'</li>');
     search = this.val().trim();
@@ -49,6 +43,7 @@ $.fn.TypeRocketSearch = function(type, taxonomy, model, url, map) {
         taxonomy: taxonomy,
         s: search
     }, (data) => {
+        if (that.val().trim() !== search) return;
         search_response(data, search_append, linkList, that, map, {
             secure: secure,
             config: config
@@ -56,6 +51,10 @@ $.fn.TypeRocketSearch = function(type, taxonomy, model, url, map) {
     }, 'json');
     return this;
 };
+
+$(document).on('search input', '.tr-search-input, .tr-url-input', function(event) {
+    if (event.type === 'search' || !this.value) $(this).siblings('.tr-search-results').empty();
+});
 
 $(document).on('keydown', '.tr-search-single .tr-search-input', function(e) {
     if(e.keyCode && e.keyCode === 9) {

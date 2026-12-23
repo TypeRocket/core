@@ -70,9 +70,11 @@ export function fieldControls(root) {
     $(root).find('.tr-checkboxes-toggle').each(function() {
         if (!this.closest('.tr-repeater-group-template')) updateToggle(this);
     });
-    $(root).find('.tr-password-toggle[aria-pressed=true]').each(function() {
-        // Never clone the visible state of another password.
-        setVisibility(this, false);
+    $(root).find('.tr-password-toggle').each(function() {
+        if (this.closest('.tr-repeater-group-template') || $.data(this, 'trPasswordReady')) return;
+        $.data(this, 'trPasswordReady', true);
+        // Hide a cloned password without resetting an existing user's open control.
+        if (this.getAttribute('aria-pressed') === 'true') setVisibility(this, false);
     });
     if (!nativeSizing) {
         $(root).find('textarea.tr-textarea-auto[name]').each(function() {

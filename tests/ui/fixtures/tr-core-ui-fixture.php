@@ -159,7 +159,7 @@ add_action('typerocket_loaded', function () {
     }, 10, 2);
 
     add_filter('typerocket_repeater_item_controls', static function ($controls, $field) {
-        if (in_array($field->getName(), ['scroll_tab_rows', 'cards'], true)) {
+        if (in_array($field->getName(), ['scroll_tab_rows', 'cards', 'sections', 'entries'], true)) {
             $controls['clone'] = [
                 'class' => 'tr-repeater-clone tr-control-icon tr-control-icon-clone',
                 'title' => 'Duplicate',
@@ -182,6 +182,50 @@ add_action('typerocket_loaded', function () {
     };
 
     (new \TypeRocket\Register\Page('TrCoreUi', 'scrolltabs', 'TR Scroll Tabs Fixture', ['view' => $scrollTabs]))
+        ->addToRegistry();
+
+    $repeaters = static function () {
+        $values = isset($_GET['short_keys'])
+            ? ['sections' => [0 => ['entries' => [0 => ['price' => '7']]]]]
+            : ['sections' => [170000000001 => ['entries' => [170000000009 => []]]]];
+        if (isset($_POST['tr_rows_nonce'])) {
+            check_admin_referer('tr_rows', 'tr_rows_nonce');
+            $values = map_deep(wp_unslash($_POST['tr'] ?? []), 'sanitize_textarea_field');
+        }
+
+        $form = (new \TypeRocket\Elements\BaseForm())->setModel($values);
+        $form->setDebugStatus(false);
+        $fields = static fn() => [
+            $form->number('Price')->setBefore('$')->setAfter('/mo')->setHelp('Monthly price'),
+            $form->password('Secret')->visibilityToggle(),
+            $form->textarea('Notes')->autoSize(),
+            $form->date('Launch')->clearable(),
+            $form->radio('Category')->setOptions(['Product' => 'product', 'Service' => 'service'])->allowOther('Custom'),
+            $form->color('Tint')->allowAlpha()->setDefault('#3858e980'),
+            $form->image('Logo')->colorModes(),
+            $form->image('Thumbnail'),
+            $form->file('Download'),
+            $form->search('Target')->setTaxonomyOptions('category'),
+            $form->search('Links')->multiple()->setTaxonomyOptions('category'),
+        ];
+
+        // Stand-in image IDs exercise the saved previews without uploading files.
+        $image = static fn($src, $id) => in_array((int) $id, [2147483001, 2147483002], true)
+            ? [includes_url('images/w-logo-blue.png'), 150, 150, false] : $src;
+        add_filter('wp_get_attachment_image_src', $image, 10, 2);
+        try {
+            echo '<form method="post" class="typerocket-container" id="tr-rows">';
+            wp_nonce_field('tr_rows', 'tr_rows_nonce');
+            echo $form->repeater('Sections')->showRowNumbers()->setFields([
+                ...$fields(),
+                $form->repeater('Entries')->showRowNumbers()->setFields($fields()),
+            ]);
+            echo '<button type="submit">Reload values</button></form>';
+        } finally {
+            remove_filter('wp_get_attachment_image_src', $image, 10);
+        }
+    };
+    (new \TypeRocket\Register\Page('TrCoreUi', 'rows', 'TR Core Repeater Fields', ['view' => $repeaters]))
         ->addToRegistry();
 
     $controls = static function () {

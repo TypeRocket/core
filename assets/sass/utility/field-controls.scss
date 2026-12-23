@@ -75,9 +75,12 @@
         display: inline-flex;
         align-items: center;
         gap: 10px;
+        box-sizing: border-box;
         max-width: 100%;
-        margin-inline: 4px;
+        margin: 0;
+        padding-inline: 4px;
         font-size: 13px;
+        line-height: 20px;
         font-weight: normal;
         font-variant-numeric: tabular-nums;
 
@@ -102,7 +105,8 @@
         }
 
         &::-webkit-slider-runnable-track { @include opacity-track; }
-        &::-webkit-slider-thumb { margin-top: -5px; }
+        // Center the 20px range thumb on this picker's 12px track.
+        &::-webkit-slider-thumb { margin-top: -4px; }
         &::-moz-range-track { @include opacity-track; }
         &::-moz-range-progress { background: transparent; border: 0; }
     }
