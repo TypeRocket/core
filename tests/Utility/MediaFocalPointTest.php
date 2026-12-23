@@ -99,6 +99,38 @@ class MediaFocalPointTest extends TestCase
         }
     }
 
+    public function testUpgradeWithoutMediaConfigFileKeepsFocalPointsEnabled(): void
+    {
+        $config = Config::getFromContainer();
+        $root = new ReflectionProperty(Config::class, 'root');
+        $settings = new ReflectionProperty(Config::class, 'config');
+        $originalRoot = $config->getRoot();
+        $originalSettings = $settings->getValue($config);
+        $directory = sys_get_temp_dir() . '/tr-config-' . wp_generate_uuid4();
+        $this->assertTrue(mkdir($directory, 0700));
+
+        try {
+            // setUp() already registered the hooks and may have cached media.php.
+            $this->unregister();
+            $root->setValue($config, $directory);
+            $settings->setValue($config, array_diff_key($originalSettings, ['media' => true]));
+            $this->assertFileDoesNotExist($config->getRoot() . '/media.php');
+
+            MediaFocalPoint::register();
+            $this->assertNotFalse(has_action('typerocket_bottom_assets', [MediaFocalPoint::class, 'enqueue']));
+            $this->assertSame('50% 50%', tr_object_position($this->id));
+            $this->assertFalse(metadata_exists('post', $this->id, '_tr_focal_point'));
+
+            $this->save(['tr_focal_point' => ['x' => '0', 'y' => '72']]);
+            $this->assertSame(['x' => 0, 'y' => 72], wp_prepare_attachment_for_js($this->id)['trFocalPoint']);
+            $this->assertSame('0% 72%', tr_object_position($this->id));
+        } finally {
+            $root->setValue($config, $originalRoot);
+            $settings->setValue($config, $originalSettings);
+            rmdir($directory);
+        }
+    }
+
     public function testMissingConfigEnablesByDefaultAndBothOptOutsDisableEditing(): void
     {
         $config = Config::getFromContainer();

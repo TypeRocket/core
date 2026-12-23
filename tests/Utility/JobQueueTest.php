@@ -183,8 +183,15 @@ class JobQueueTest extends TestCase
         JobQueueNotAJob::class,
     ];
 
+    private \Closure $queueRunnerTimeLimit;
+
     protected function setUp(): void
     {
+        // Action Scheduler counts time since the runner was created. Earlier tests
+        // can use enough of the default budget to stop a batch after its first job.
+        $this->queueRunnerTimeLimit = static fn(): int => 5 * MINUTE_IN_SECONDS;
+        add_filter('action_scheduler_queue_runner_time_limit', $this->queueRunnerTimeLimit);
+
         JobQueueRecorder::$events = [];
 
         foreach (static::JOBS as $job) {
@@ -196,6 +203,7 @@ class JobQueueTest extends TestCase
 
     protected function tearDown(): void
     {
+        remove_filter('action_scheduler_queue_runner_time_limit', $this->queueRunnerTimeLimit);
         $this->deleteTestActions();
     }
 
