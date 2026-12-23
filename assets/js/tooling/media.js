@@ -2,11 +2,141 @@ const { __ } = wp.i18n;
 
 ;jQuery(document).ready(function($) {
 
-    let set_image_uploader = function(button, field, default_size) {
+    // Switch local views without submitting the active option.
+    $(document).on('click keydown', '.tr-button-group .tr-button-option button', function (event) {
+        const group = this.closest('.tr-button-group');
+        const buttons = Array.from(group.querySelectorAll('button'));
+        let index = buttons.indexOf(this);
+        if (event.type === 'keydown') {
+            const direction = getComputedStyle(group).direction === 'rtl' ? -1 : 1;
+            switch (event.key) {
+                case 'ArrowRight': index += direction; break;
+                case 'ArrowLeft': index -= direction; break;
+                case 'ArrowDown': index++; break;
+                case 'ArrowUp': index--; break;
+                case 'Home': index = 0; break;
+                case 'End': index = buttons.length - 1; break;
+                default: return;
+            }
+            event.preventDefault();
+        }
+        const selected = buttons[(index + buttons.length) % buttons.length];
+        for (const button of buttons) {
+            button.tabIndex = button === selected ? 0 : -1;
+            button.setAttribute('aria-checked', String(button === selected));
+        }
+        selected.focus({ preventScroll: true });
+
+        $(group).trigger('tr-view-change', [selected]);
+    });
+
+    $(document).on('tr-view-change', '.tr-image-modes .tr-button-group', function (event, selected) {
+        const modes = this.closest('.tr-image-modes');
+        for (const view of modes.querySelectorAll('.tr-image-variant')) {
+            view.hidden = view.dataset.mode !== selected.value;
+        }
+        updateImageSync(modes);
+    });
+
+    function imageActions(preview) {
+        const edit = preview.querySelector('.tr-image-edit');
+        if (!edit || edit.closest('.tr-image-actions')) return;
+
+        const mode = preview.closest('.tr-image-variant')?.dataset.mode;
+        const replace = {
+            light: __('Replace image for light mode', 'typerocket-domain'),
+            dark: __('Replace image for dark mode', 'typerocket-domain')
+        };
+        const remove = {
+            light: __('Remove image for light mode', 'typerocket-domain'),
+            dark: __('Remove image for dark mode', 'typerocket-domain')
+        };
+        const action = (name, icon, label) => $('<button>', {
+            type: 'button', class: 'tr-image-' + name + ' dashicons dashicons-' + icon,
+            title: label, 'aria-label': label
+        });
+        $('<div>', { class: 'tr-image-actions' }).append(
+            edit,
+            action('replace', 'update-alt', replace[mode] || __('Replace image', 'typerocket-domain')),
+            action('remove', 'no-alt', remove[mode] || __('Remove image', 'typerocket-domain'))
+        ).appendTo(preview);
+    }
+
+    function updateImageSync(modes) {
+        const active = modes.querySelector('.tr-image-variant:not([hidden])');
+        modes.querySelector('.tr-image-sync').disabled = !active.querySelector('img');
+    }
+
+    function clearImageFeedback(modes) {
+        clearTimeout($.data(modes, 'imageTimer'));
+        modes.querySelectorAll('.tr-image-updated').forEach(item => item.classList.remove('tr-image-updated'));
+        modes.querySelector('.tr-image-status').textContent = '';
+    }
+
+    function imageFeedback(modes, targets) {
+        clearImageFeedback(modes);
+        updateImageSync(modes);
+        for (const { mode, preview } of targets) {
+            modes.querySelector('.tr-button-option button[value="' + mode + '"]').classList.add('tr-image-updated');
+            preview.classList.add('tr-image-updated');
+        }
+        modes.querySelector('.tr-image-status').textContent = targets.length === 2
+            ? __('Updated both light and dark images.', 'typerocket-domain')
+            : targets[0].mode === 'dark' ? __('Updated the dark image.', 'typerocket-domain')
+                : __('Updated the light image.', 'typerocket-domain');
+        $.data(modes, 'imageTimer', setTimeout(() => clearImageFeedback(modes), 1000));
+    }
+
+    const initializeImages = root => {
+        $(root).find('.tr-image-single').each((_, item) => imageActions(item));
+        $(root).find('.tr-image-modes').each((_, modes) => {
+            clearImageFeedback(modes);
+            updateImageSync(modes);
+        });
+    };
+    initializeImages(document);
+    TypeRocket.repeaterCallbacks.push(initializeImages);
+
+    function imageTargets(button) {
+        const modes = button.closest('.tr-image-modes');
+        if (!modes) return [{ input: button.parentElement.previousElementSibling, preview: button.parentElement.nextElementSibling }];
+        return Array.from(modes.querySelectorAll('.tr-image-variant'), variant => ({
+            input: variant.querySelector('.image-picker'),
+            preview: variant.querySelector('.tr-image-picker-placeholder'),
+            mode: variant.dataset.mode,
+            active: !variant.hidden
+        }));
+    }
+
+    function applyImage(target, id, image, edit) {
+        target.preview.replaceChildren(image.cloneNode(true), edit.cloneNode(true));
+        imageActions(target.preview);
+        $(target.input).val(id).trigger('change');
+    }
+
+    $(document).on('click', '.tr-image-sync', function () {
+        const targets = imageTargets(this);
+        const active = targets.find(target => target.active);
+        const image = active.preview.querySelector('img');
+        if (!image) return;
+        applyImage(targets.find(target => !target.active), active.input.value, image, active.preview.querySelector('.tr-image-edit'));
+        imageFeedback(this.closest('.tr-image-modes'), targets);
+    });
+
+    let set_image_uploader = function(button, default_size) {
         let btnTitle, temp_frame, title, typeInput, editText;
         default_size = default_size || 'thumbnail';
         title = __('Select an Image', 'typerocket-domain');
+        const modes = button.closest('.tr-image-modes');
+        const targets = imageTargets(button);
+        const initial = targets.every(({ input }) => !input.value || input.value === '0');
+        const selected = initial ? targets : targets.filter(target => target.active !== false);
         btnTitle = __('Use Image', 'typerocket-domain');
+        if (modes) {
+            btnTitle = initial ? __('Insert for both modes', 'typerocket-domain')
+                : selected[0].mode === 'dark' ? __('Insert new dark image', 'typerocket-domain')
+                    : __('Insert new light image', 'typerocket-domain');
+        }
         editText = __('Edit', 'typerocket-domain');
         typeInput = 'image';
         temp_frame = wp.media({
@@ -21,31 +151,13 @@ const { __ } = wp.i18n;
         });
         temp_frame.uploader.options.uploader.params.allowed_mime_types = 'image';
         temp_frame.on('select', function() {
-            let attachment, url, btn, height, width, size, img, edit, thumb_url;
-            btn = $(button);
-            attachment = temp_frame.state().get('selection').first().toJSON();
-            size = btn.data('size') ? btn.data('size') : default_size;
+            const attachment = temp_frame.state().get('selection').first()?.toJSON();
+            if (!attachment) return;
 
-            if(attachment.sizes !== undefined) {
-                if (attachment.sizes[size] === undefined) {
-                    size = default_size;
-                }
-
-                if (attachment.sizes[size] === undefined) {
-                    size = 'full';
-                }
-
-                thumb_url = attachment.sizes[size].url;
-                height = attachment.sizes[size].height;
-                width = attachment.sizes[size].width;
-            } else {
-                thumb_url = attachment.url;
-                height = '';
-                width = '';
-            }
-
-            url = window.trUtil.makeUrlHttpsMaybe(thumb_url);
-            edit = $('<a>', {
+            const sizes = attachment.sizes;
+            const image = sizes?.[button.dataset.size] || sizes?.[default_size] || sizes?.full || attachment;
+            const url = window.trUtil.makeUrlHttpsMaybe(image.url);
+            const edit = $('<a>', {
                 tabindex: '0',
                 class: 'dashicons dashicons-edit tr-image-edit',
                 title: editText,
@@ -53,10 +165,9 @@ const { __ } = wp.i18n;
                 target: '_blank',
                 href: window.trHelpers.admin_uri + '/post.php?post=' + attachment.id + '&action=edit'
             });
-            img = '<img height="' + height + '" width="' + width + '" src="' + url + '"/>';
-            $(field).val(attachment.id).trigger('change');
-
-            $(button).parent().next().html(img).append(edit);
+            const img = $('<img>').attr({ src: url, width: image.width, height: image.height, alt: attachment.alt || '' });
+            for (const target of selected) applyImage(target, attachment.id, img[0], edit[0]);
+            if (modes) imageFeedback(modes, selected);
         });
         wp.media.frames.image_frame = temp_frame;
         wp.media.frames.image_frame.open();
@@ -80,36 +191,18 @@ const { __ } = wp.i18n;
         });
         temp_frame.uploader.options.uploader.params.allowed_mime_types = 'image';
         temp_frame.on('select', function() {
-            let attachment, url, btn, height, width, size, thumb_url;
-            btn = $(button);
-            attachment = temp_frame.state().get('selection').first().toJSON();
-            size = btn.data('size') ? btn.data('size') : default_size;
+            const attachment = temp_frame.state().get('selection').first()?.toJSON();
+            if (!attachment) return;
 
-            console.log(attachment);
-
-            if(attachment.sizes !== undefined) {
-                if (attachment.sizes[size] === undefined) {
-                    size = default_size;
-                }
-
-                if (attachment.sizes[size] === undefined) {
-                    size = 'full';
-                }
-
-                thumb_url = attachment.sizes[size].url;
-                height = attachment.sizes[size].height;
-                width = attachment.sizes[size].width;
-            } else {
-                thumb_url = attachment.url;
-                height = '';
-                width = '';
-            }
-
-            url = window.trUtil.makeUrlHttpsMaybe(thumb_url);
-
+            const size = button.data('size') || default_size;
+            const image = attachment.sizes?.[size] || attachment.sizes?.full || attachment;
+            const url = window.trUtil.makeUrlHttpsMaybe(image.url);
+            const container = field.closest('.tr-image-field-background');
+            container.style.setProperty('--tr-image-field-bg-src', `url(${JSON.stringify(url)})`);
+            $(container).find('.tr-image-background-placeholder').empty().append(
+                $('<img>', { src: url, alt: '', draggable: false })
+            );
             $(field).val(attachment.id).trigger('change');
-            $(field).parent().attr('style', `--tr-image-field-bg-src: url(${url});`);
-            $(field).siblings('.tr-position-image').find('.tr-image-background-placeholder').first().html('<img height="' + height + '" width="' + width + '" src="' + url + '"/>');
         });
         wp.media.frames.image_frame = temp_frame;
         wp.media.frames.image_frame.open();
@@ -135,15 +228,42 @@ const { __ } = wp.i18n;
           temp_frame.uploader.options.uploader.params.allowed_mime_types = options.library.type;
         }
         temp_frame.on('select', function() {
-            var attachment, link;
-            attachment = temp_frame.state().get('selection').first().toJSON();
-            link = '<a target="_blank" href="' + attachment.url + '">' + attachment.url + '</a>';
+            const selected = temp_frame.state().get('selection').first();
+            if (!selected) return;
+
+            const attachment = selected.toJSON();
+            const url = new URL(attachment.url, document.baseURI);
+            if (!['http:', 'https:'].includes(url.protocol)) return;
+
+            let path = url.pathname;
+            try { path = decodeURIComponent(path); } catch { /* Keep malformed escapes literal. */ }
+            const extension = path.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+            const icons = window.trFileIcons || {};
+            const icon = Object.hasOwn(icons, extension) ? icons[extension] : 'media-default';
+            const link = $('<a>', { target: '_blank', rel: 'noopener', href: url.href }).append(
+                $('<span>', { class: 'dashicons dashicons-' + icon, 'aria-hidden': 'true' }),
+                $('<span>').text(attachment.url)
+            );
+            $(button).parent().next().empty().append(link);
             $(field).val(attachment.id).trigger('change');
-            $(button).parent().next().html(link);
         });
         wp.media.frames.file_frame = temp_frame;
         wp.media.frames.file_frame.open();
     };
+
+    function updateGallery(list) {
+        const count = list.children.length;
+        const limit = Number(list.dataset.limit);
+        const status = list.nextElementSibling;
+        if (status?.matches('.tr-gallery-count')) {
+            status.textContent = wp.i18n.sprintf(status.dataset.format, count, limit);
+        }
+        const controls = list.previousElementSibling;
+        if (list.hasAttribute('data-limit')) {
+            controls.querySelector('.tr-gallery-picker-button').disabled = count >= limit;
+        }
+        $(controls).prev().trigger('change');
+    }
 
     let set_gallery_uploader = function(button, list) {
         var btnTitle, temp_frame, title, editText;
@@ -164,6 +284,11 @@ const { __ } = wp.i18n;
         temp_frame.on('select', function() {
             var attachment, field, i, item, l, use_url, height, width, size, btn, edit, thumb_url;
             attachment = temp_frame.state().get('selection').toJSON();
+            const remaining = Number(list.dataset.limit) - list.children.length;
+            if (attachment.length > remaining) {
+                window.alert(wp.i18n.sprintf(__('Select at most %d more images.', 'typerocket-domain'), remaining));
+                return;
+            }
             l = attachment.length;
             i = 0;
             while (i < l) {
@@ -194,6 +319,7 @@ const { __ } = wp.i18n;
                 $(list).append(item);
                 i++;
             }
+            updateGallery(list);
         });
         wp.media.frames.gallery_frame = temp_frame;
         wp.media.frames.gallery_frame.open();
@@ -203,23 +329,46 @@ const { __ } = wp.i18n;
     let clear_gallery = function(button, field) {
         if (confirm(__('Remove all images?', 'typerocket-domain'))) {
             $(field).html('');
+            updateGallery(field);
         }
     };
 
     let clear_media = function(button, field) {
+        $(button).parent().next().empty();
         $(field).val('').trigger('change');
-        $(button).parent().next().html('');
     };
 
     let clear_media_bg = function(button, field) {
+        const container = field.closest('.tr-image-field-background');
+        container.style.setProperty('--tr-image-field-bg-src', 'none');
+        $(container).find('.tr-image-background-placeholder').empty();
         $(field).val('').trigger('change');
-        $(field).parent().attr('style', '--tr-image-field-bg-src: transparent;');
-        $(button).parent().next().children().first().html('');
     };
 
     // image
     $(document).on('click', '.tr-image-picker-button', function() {
-        set_image_uploader($(this), $(this).parent().prev()[0]);
+        set_image_uploader(this);
+    });
+
+    $(document).on('click', '.tr-image-picker-clear', function () {
+        const { input, preview } = imageTargets(this).find(target => target.active !== false);
+        $(preview).empty();
+        const dark = input.closest('.tr-image-variant')?.dataset.mode === 'dark';
+        $(input).val(dark ? '0' : '').trigger('change');
+        const modes = this.closest('.tr-image-modes');
+        if (modes) {
+            clearImageFeedback(modes);
+            updateImageSync(modes);
+        }
+    });
+
+    $(document).on('click', '.tr-image-actions button', function () {
+        const controls = this.closest('.tr-image-modes')?.querySelector('.button-group')
+            || this.closest('.tr-image-picker-placeholder').previousElementSibling;
+        const action = this.classList.contains('tr-image-remove') ? '.tr-image-picker-clear' : '.tr-image-picker-button';
+        const button = controls.querySelector(action);
+        button.focus({ preventScroll: true });
+        button.click();
     });
 
     // file
@@ -227,8 +376,7 @@ const { __ } = wp.i18n;
         set_file_uploader($(this), $(this).parent().prev()[0]);
     });
 
-    // image & file
-    $(document).on('click', '.tr-image-picker-clear, .tr-file-picker-clear', function() {
+    $(document).on('click', '.tr-file-picker-clear', function() {
         clear_media($(this), $(this).parent().prev()[0]);
     });
 
@@ -241,74 +389,43 @@ const { __ } = wp.i18n;
         clear_media_bg($(this), $(this).parent().prev()[0]);
     });
 
-    $(document).on('click', '.tr-image-background-placeholder img', function(e) {
-        let posX = $(this).offset().left,
-            posY = $(this).offset().top,
-            w = $(this).width(),
-            l = $(this).height();
+    const percent = value => Math.max(0, Math.min(100, Math.round(value)));
 
-        let x = (e.pageX - posX);
-        let y = (e.pageY - posY);
+    function positionPoint(container, x, y, commit) {
+        const inputs = $(container).find('.tr-position-inputs:not([hidden]) input');
+        inputs.filter('.tr-pos-x').val(percent(x));
+        inputs.filter('.tr-pos-y').val(percent(y));
+        inputs.trigger('input');
+        if (commit) inputs.trigger('change');
+    }
 
-        let iX = Math.round((x * 100) / w),
-            iY = Math.round((y * 100) / l);
-
-        let $container = $(this).parent(),
-            $inputs = $container.parent().siblings('.tr-position-inputs').first();
-
-        $container.parent().attr('style', `--tr-image-field-bg-x: ${iX}%; --tr-image-field-bg-y: ${iY}%;`);
-        $inputs.find('.tr-pos-y').first().val(iY);
-        $inputs.find('.tr-pos-x').first().val(iX);
+    $(document).on('input change', '.tr-pos-x, .tr-pos-y', function (event) {
+        if (this.closest('.tr-position-inputs')?.hidden || (this.value === '' && event.type === 'input')) return;
+        const value = Number.isFinite(this.valueAsNumber) ? percent(this.valueAsNumber) : 50;
+        if (this.valueAsNumber !== value) this.value = value;
+        const axis = this.classList.contains('tr-pos-x') ? 'x' : 'y';
+        const preview = this.closest('.tr-image-field-background').querySelector('.tr-position-image');
+        preview.style.setProperty(`--tr-image-field-bg-${axis}`, value + '%');
     });
 
-    $(document).on('keyup input', '.tr-pos-x', function(e) {
-        let that = $(this);
-
-        if (e.target.value === '' || e.target.value < 1) {
-            e.target.value = 0
+    $(document).on('pointerdown pointermove pointerup', '.tr-image-background-placeholder img', function (event) {
+        const pointer = event.originalEvent;
+        if (!pointer.isPrimary) return;
+        if (event.type === 'pointerdown') {
+            if (pointer.button !== 0) return;
+            this.setPointerCapture(pointer.pointerId);
+        } else if (!this.hasPointerCapture(pointer.pointerId)) {
+            return;
         }
 
-        if (e.target.value > 100) {
-            e.target.value = 100
-        }
-
-        e.target.value = parseInt(e.target.value, 10);
-
-        window.trUtil.delay((function() {
-            let iY = that.parent().parent().find('.tr-pos-y').first().val(),
-                iX = that.val();
-
-            that.parent().parent()
-                .siblings('.tr-position-image')
-                .first()
-                .attr('style', `--tr-image-field-bg-x: ${iX}%; --tr-image-field-bg-y: ${iY}%;`);
-
-        }), 350);
-    });
-
-    $(document).on('keyup input', '.tr-pos-y', function(e) {
-        let that = $(this);
-
-        if (e.target.value === '' || e.target.value < 1) {
-            e.target.value = 0;
-        }
-
-        if (e.target.value > 100) {
-            e.target.value = 100;
-        }
-
-        e.target.value = parseInt(e.target.value, 10);
-
-        window.trUtil.delay((function() {
-            let iX = that.parent().parent().find('.tr-pos-x').first().val(),
-                iY = that.val();
-
-            that.parent().parent()
-                .siblings('.tr-position-image')
-                .first()
-                .attr('style', `--tr-image-field-bg-x: ${iX}%; --tr-image-field-bg-y: ${iY}%;`);
-
-        }), 350);
+        const rect = this.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        positionPoint(
+            this.closest('.tr-image-field-background'),
+            (pointer.clientX - rect.left) * 100 / rect.width,
+            (pointer.clientY - rect.top) * 100 / rect.height,
+            event.type === 'pointerup'
+        );
     });
 
     // gallery
@@ -324,8 +441,11 @@ const { __ } = wp.i18n;
         $(this).focus();
     });
 
-    $(document).on('click', '.tr-gallery-remove', function(e) {
+    $(document).on('click keydown', '.tr-gallery-remove', function(e) {
+        if (e.type === 'keydown' && !['Enter', ' '].includes(e.key)) return;
         e.preventDefault();
+        const list = this.closest('.tr-gallery-list');
         $(this).parent().remove();
+        updateGallery(list);
     });
 });

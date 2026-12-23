@@ -51,6 +51,7 @@ class Radio extends Field
 
         $field = "<ul class=\"{$classes}\" {$id}>";
 
+        $matched = false;
         foreach ($this->options as $key => $value) {
             $content = $key;
             $key = esc_attr($key);
@@ -64,6 +65,7 @@ class Radio extends Field
             }
 
             if ( $option == $value && isset($option) ) {
+                $matched = true;
                 $this->setAttribute('checked', 'checked');
             } else {
                 $this->removeAttribute('checked');
@@ -74,9 +76,31 @@ class Radio extends Field
             $field .= "<span>{$content}</span></label></li>";
         }
 
+        if ($this->getSetting('allow_other') && $mode !== 'image') {
+            $other = !$matched && isset($option) && $option !== '';
+            $value = $other ? (string) $option : '';
+            $label = $this->getSetting('other_label') ?? __('Other', 'typerocket-domain');
+            $this->removeAttribute('checked');
+            $attrs = $this->getAttributes($other ? ['checked' => 'checked'] : []);
+            $attrs['value'] = $value; // An empty radio would otherwise submit "on".
+            $text = ['aria-label' => $label, 'class' => 'tr-radio-other-value'];
+            if (!$other || isset($attrs['disabled'])) {
+                $text['disabled'] = 'disabled';
+            }
+            // The radio submits the custom string under the original field name.
+            $field .= '<li class="tr-radio-other"><label>' . $generator->input('radio', $name, $value, $attrs)
+                . '<span>' . esc_html($label) . '</span></label>'
+                . $generator->input('text', null, $value, $text) . '</li>';
+        }
+
         $field .= '</ul>';
 
         return $field;
+    }
+
+    public function allowOther(?string $label = null): static
+    {
+        return $this->setSetting('allow_other', true)->setSetting('other_label', $label);
     }
 
     /**

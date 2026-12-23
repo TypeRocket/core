@@ -16,6 +16,11 @@ class Date extends Field implements ScriptField
 {
     use DefaultSetting, RequiredTrait;
 
+    public function clearable(bool $enabled = true): static
+    {
+        return $this->setSetting('clearable', $enabled);
+    }
+
     protected $labelTag = 'label';
 
     /**
@@ -44,13 +49,20 @@ class Date extends Field implements ScriptField
         $this->setAttribute('data-tr-field', $this->getContextId());
         $name  = $this->getNameAttributeString();
         $this->removeAttribute( 'name' );
-        $value = $this->setCast('string')->getValue();
+        $value = $this->setCast('string')->getValue(true);
         $default = $this->getDefault();
-        $value = !empty($value) ? $value : $default;
+        $value = $this->getSetting('clearable') ? ($value ?? $default) : ($value ?: $default);
         $value = esc_attr( $this->sanitize($value, 'raw') );
         $this->attrClass('tr-date-picker');
 
-        return (string) Html::input( 'text', $name, $value, $this->getAttributes() );
+        $input = (string) Html::input('text', $name, $value, $this->getAttributes());
+        if (!$this->getSetting('clearable') || $this->getAttribute('disabled') || $this->getAttribute('readonly')) {
+            return $input;
+        }
+
+        return '<div class="tr-text-input">' . $input
+            . '<button type="button" class="button button-compact tr-field-action tr-date-clear" aria-label="'
+            . esc_attr__('Clear date', 'typerocket-domain') . '"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></button></div>';
     }
 
     /**

@@ -159,7 +159,7 @@ add_action('typerocket_loaded', function () {
     }, 10, 2);
 
     add_filter('typerocket_repeater_item_controls', static function ($controls, $field) {
-        if ($field->getName() === 'scroll_tab_rows') {
+        if (in_array($field->getName(), ['scroll_tab_rows', 'cards'], true)) {
             $controls['clone'] = [
                 'class' => 'tr-repeater-clone tr-control-icon tr-control-icon-clone',
                 'title' => 'Duplicate',
@@ -182,6 +182,37 @@ add_action('typerocket_loaded', function () {
     };
 
     (new \TypeRocket\Register\Page('TrCoreUi', 'scrolltabs', 'TR Scroll Tabs Fixture', ['view' => $scrollTabs]))
+        ->addToRegistry();
+
+    $controls = static function () {
+        $values = ['cards' => [
+            170000000001 => ['heading' => 'Design', 'category' => 'Illustration'],
+            170000000009 => ['heading' => 'Engineering'],
+        ]];
+        if (isset($_POST['tr_controls_nonce'])) {
+            check_admin_referer('tr_controls', 'tr_controls_nonce');
+            $values = map_deep(wp_unslash($_POST['tr'] ?? []), 'sanitize_text_field');
+        }
+        $form = (new \TypeRocket\Elements\BaseForm())->setModel($values);
+        $form->setDebugStatus(false);
+        echo '<form method="post" id="tr-controls" class="typerocket-container" style="max-width:760px">';
+        wp_nonce_field('tr_controls', 'tr_controls_nonce');
+        echo $form->date('Launch')->clearable()->setDefault('24/05/2026');
+        echo $form->password('Secret')->visibilityToggle();
+        echo $form->textarea('Notes')->autoSize();
+        echo $form->color('Overlay')->allowAlpha()->setDefault('#3858e980')->setPalette(['#3858e9', '#039379']);
+        echo $form->repeater('Cards')->setLimit(4)->setTitle('Card')->showRowNumbers()->setFields([
+            $form->text('Heading')->setTooltip('Use a short heading.'),
+            $form->radio('Category')->setOptions(['Product' => 'product', 'Service' => 'service'])->allowOther(),
+            $form->repeater('Details')->setFields([
+                $form->date('Date')->clearable(),
+                $form->text('Format')->setTooltip('For example, PDF.', 'Available formats'),
+                $form->color('Tint')->allowAlpha(),
+            ]),
+        ]);
+        echo '<button type="submit">Reload values</button></form>';
+    };
+    (new \TypeRocket\Register\Page('TrCoreUi', 'controls', 'TR Field Controls', ['view' => $controls]))
         ->addToRegistry();
 
     $buttons = static function () {
@@ -247,6 +278,10 @@ add_action('typerocket_loaded', function () {
         echo '<section id="fixture-button-editor"><h2>WordPress editor</h2>';
         echo $form->wpEditor('Button Fixture Editor')->setLabel('Content')
             ->setSetting('options', ['textarea_rows' => 4]);
+        echo '</section>';
+
+        echo '<section id="fixture-button-image-modes"><h2>Image variants</h2>';
+        echo $form->image('Logo')->colorModes();
         echo '</section>';
 
         echo '<section id="fixture-button-submit"><h2>Default-size submit</h2>';

@@ -116,10 +116,24 @@
 }
 
 .tr-file-picker-placeholder a {
-    padding: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 2px;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+
+    .dashicons {
+        flex: none;
+        color: $gray_border;
+    }
+
+    span:last-child { text-decoration: underline; }
 }
 
-.tr-image-picker-placeholder img {
+.tr-image-picker-placeholder:not(.tr-image-single) img,
+.tr-image-single:has(> img) {
     background: repeating-linear-gradient(
                     45deg,
                     #ffffff,
@@ -129,7 +143,8 @@
     );
 }
 
-.tr-dark-image-background img {
+.tr-dark-image-background:not(.tr-image-single) img,
+.tr-image-single.tr-dark-image-background:has(> img) {
     background: repeating-linear-gradient(
                     45deg,
                     #222131,

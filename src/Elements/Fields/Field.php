@@ -191,10 +191,10 @@ abstract class Field implements \Stringable
         $label_tag = $this->getLabelTag();
         $label_for = $this->getInputId();
 
-        $helpRef = $this->getSetting('help') ? "aria-describedby=\"{$label_for}--help\"":'';
+        $helpRef = ($this->getSetting('help') || $this->getInlineTooltip()) ? "aria-describedby=\"{$label_for}--help\"":'';
 
-        $open_html  = "<div class=\"tr-control-label\"><{$label_tag} {$helpRef} for=\"{$label_for}\" class=\"tr-label\" tabindex=\"-1\">";
-        $close_html = "</{$label_tag}></div>";
+        $open_html  = "<{$label_tag} {$helpRef} for=\"{$label_for}\" class=\"tr-label\" tabindex=\"-1\">";
+        $close_html = "</{$label_tag}>";
         $debug      = $this->getDebugString();
         $html       = '';
         $label      = $this->getLabelOption();
@@ -207,9 +207,15 @@ abstract class Field implements \Stringable
                 $error = "<span class=\"tr-field-error\">{$error}</span>";
             }
 
-            $html  = "{$open_html}{$label} {$required} {$debug} {$close_html}{$error}";
+            $tooltip = $this->getLabelTooltip($label);
+            $content = "{$open_html}{$label} {$required} {$debug} {$close_html}";
+            if ($tooltip !== '') {
+                // Keep the button outside the label and preserve the parent table-cell layout.
+                $content = "<span class=\"tr-label-with-tooltip\">{$content}{$tooltip}</span>";
+            }
+            $html = "<div class=\"tr-control-label\">{$content}</div>{$error}";
         } elseif ($debug !== '') {
-            $html = "{$open_html}{$debug}{$close_html}";
+            $html = "<div class=\"tr-control-label\">{$open_html}{$debug}{$close_html}</div>";
         }
 
         return $html;
@@ -263,6 +269,9 @@ abstract class Field implements \Stringable
         }
 
         $id     = $id ? "id=\"{$id}\"" : '';
+        if ($inline = $this->getInlineTooltip()) {
+            $help = $help ? $help . ' ' . esc_html($inline) : esc_html($inline);
+        }
         $idHelp = $idInput ? "id=\"{$idInput}--help\"" : '';
         $help   = $help ? "<div {$idHelp} class=\"tr-form-field-help\"><p>{$help}</p></div>" : '';
 
@@ -432,6 +441,38 @@ abstract class Field implements \Stringable
     public function getForm()
     {
         return $this->form;
+    }
+
+    /** Add optional plain-text help next to the field label. */
+    public function setTooltip(string $content, ?string $label = null): static
+    {
+        return $this->setSetting('tooltip', $content)->setSetting('tooltip_label', $label);
+    }
+
+    protected function getLabelTooltip($label): string
+    {
+        $content = $this->getSetting('tooltip');
+        if (!is_string($content) || trim($content) === '' || !function_exists('wp_get_toggletip')) {
+            return '';
+        }
+
+        wp_enqueue_style('wp-tooltip');
+        wp_enqueue_script('wp-tooltip');
+
+        return wp_get_toggletip($content, [
+            'class' => 'tr-field-tooltip',
+            'label' => $this->getSetting('tooltip_label') ?: sprintf(
+                __('Help for %s', 'typerocket-domain'), wp_strip_all_tags((string) $label)
+            ),
+        ]);
+    }
+
+    // Keep the instructions visible on older WordPress versions and fields without labels.
+    protected function getInlineTooltip(): string
+    {
+        $content = $this->getSetting('tooltip');
+        return is_string($content) && (!function_exists('wp_get_toggletip') || !$this->getLabelOption())
+            ? $content : '';
     }
 
     /**

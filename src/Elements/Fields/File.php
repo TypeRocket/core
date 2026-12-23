@@ -19,6 +19,32 @@ class File extends Field implements ScriptField
      */
     public function enqueueScripts() {
         wp_enqueue_media();
+        add_action('typerocket_bottom_assets', [self::class, 'enqueueFileIcons']);
+    }
+
+    /** Share the same filtered WordPress extension list with the Media Library picker. */
+    public static function enqueueFileIcons(): void
+    {
+        wp_add_inline_script('typerocket-scripts', 'window.trFileIcons = ' . wp_json_encode(self::fileIcons(), JSON_HEX_TAG) . ';', 'before');
+    }
+
+    private static function fileIcons(): array
+    {
+        $icons = [
+            'pdf' => 'pdf', 'webm' => 'media-video', 'svg' => 'format-image',
+            'csv' => 'media-spreadsheet', 'tsv' => 'media-spreadsheet',
+        ];
+        $types = [
+            'image' => 'format-image', 'video' => 'media-video', 'audio' => 'media-audio',
+            'document' => 'media-document', 'archive' => 'media-archive', 'spreadsheet' => 'media-spreadsheet',
+            'text' => 'media-text', 'code' => 'media-code', 'interactive' => 'media-interactive',
+        ];
+        foreach (wp_get_ext_types() as $type => $extensions) {
+            foreach ($extensions as $extension) {
+                $icons[$extension] ??= $types[$type] ?? 'media-default';
+            }
+        }
+        return $icons;
     }
 
     /**
@@ -44,16 +70,19 @@ class File extends Field implements ScriptField
             $this->setSetting( 'clear', __('Clear') );
         }
 
-        if ($value != "") {
-            $url  = wp_get_attachment_url( $value );
-            $file = '<a target="_blank" href="' . $url . '">' . $url . '</a>';
-        } else {
-            $file = '';
+        $file = '';
+        if ($value && ($url = wp_get_attachment_url($value))) {
+            $path = (string) wp_parse_url($url, PHP_URL_PATH);
+            $extension = strtolower(pathinfo(rawurldecode($path), PATHINFO_EXTENSION));
+            $icon = self::fileIcons()[$extension] ?? 'media-default';
+            $file = '<a target="_blank" rel="noopener" href="' . esc_url($url) . '">'
+                . '<span class="dashicons dashicons-' . $icon . '" aria-hidden="true"></span>'
+                . '<span>' . esc_html($url) . '</span></a>';
         }
 
         $html = $generator->input( 'hidden', $name, $value, $this->getAttributes() )->getString();
         $html .= '<div class="button-group">';
-        $html .= Element::fieldControlButton($this->getSetting('button'), 'media-default', [
+        $html .= Element::fieldControlButton($this->getSetting('button'), $this->getSetting('button_icon', 'media-default'), [
             'class' => 'tr-file-picker-button button button-compact tr-field-button',
             'data-type' => $this->getSetting( 'type', '' ), // https://codex.wordpress.org/Function_Reference/get_allowed_mime_types
         ]);

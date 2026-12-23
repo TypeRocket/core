@@ -1,3 +1,9 @@
+:where(:root) {
+  --tr-button-radius: 2px;
+  --tr-border-color: #{$gray_border_default};
+  --tr-input-border-color: #{$gray_border_input_default};
+}
+
 // The accent colour follows the WordPress admin colour scheme. WordPress sets
 // --wp-admin-theme-color for each scheme; the fallbacks are its default scheme.
 body {

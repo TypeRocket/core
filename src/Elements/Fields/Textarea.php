@@ -11,6 +11,11 @@ class Textarea extends Field
 {
     use MaxlengthTrait, DefaultSetting, RequiredTrait, GlobalTextFieldAttributes;
 
+    public function autoSize(bool $enabled = true): static
+    {
+        return $this->setSetting('auto_size', $enabled);
+    }
+
     protected $labelTag = 'label';
 
     /**
@@ -28,6 +33,7 @@ class Textarea extends Field
     {
         if(!$this->canDisplay()) { return ''; }
 
+        $this->attrClassIf($this->getSetting('auto_size'), 'tr-textarea-auto');
         $this->setupInputId();
         $this->setAttribute('data-tr-field', $this->getContextId());
         $this->setAttribute('name', $this->getNameAttributeString());

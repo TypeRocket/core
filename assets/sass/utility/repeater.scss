@@ -25,6 +25,35 @@
     padding: 0;
 }
 
+// Keep positions local to this list as rows are inserted, moved or cloned.
+.tr-repeater-numbered {
+    counter-reset: tr-repeater-row;
+
+    > .tr-repeater-group {
+        counter-increment: tr-repeater-row;
+
+        > .tr-repeater-inputs > h2:first-child {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+
+            &::before {
+                flex: none;
+                content: counter(tr-repeater-row);
+                min-inline-size: 19px;
+                padding-inline: 4px;
+                box-sizing: border-box;
+                border-radius: 10px;
+                background: var(--tr-profile-color);
+                color: #fff;
+                font-size: 11px;
+                line-height: 19px;
+                text-align: center;
+            }
+        }
+    }
+}
+
 .tr-repeater-action-add-append {
 
     .tr-repeater-fields:empty + & {
@@ -239,7 +268,11 @@
 .tr-repeater-collapse > .tr-repeater-group,
 .tr-repeater-group-collapsed {
     height: 90px;
-    overflow: hidden;
+
+    > .tr-repeater-inputs {
+        max-height: 100%;
+        overflow: hidden;
+    }
 
     &.tr-repeater-clones {
         height: 130px;
@@ -268,7 +301,60 @@
 .tr-repeater-collapse > .tr-repeater-group-expanded {
     height: 100%;
 
+    > .tr-repeater-inputs {
+        max-height: none;
+        overflow: visible;
+    }
+
     &.tr-repeater-clones {
         height: 100%;
+    }
+}
+/* Anchor the gap action to its row so sorting never creates extra list items. */
+.tr-repeater-insert {
+    display: none;
+}
+
+.tr-repeater:not(.tr-at-limit) > .tr-repeater-fields
+> .tr-repeater-group:has(+ .tr-repeater-group) > .tr-repeater-insert {
+    display: grid;
+    position: absolute;
+    inset: auto 0 -11px;
+    width: 100%;
+    height: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--tr-profile-color);
+    opacity: 0;
+    cursor: pointer;
+    z-index: 22;
+    place-items: center;
+
+    &::before {
+        content: '';
+        width: 100%;
+        height: 2px;
+        background: currentColor;
+    }
+
+    .dashicons {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        background: white;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        font-size: 16px;
+    }
+
+    &:hover, &:focus-visible {
+        opacity: 1;
+    }
+
+    @media (hover: none) {
+        opacity: 1;
     }
 }

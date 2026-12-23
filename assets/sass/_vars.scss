@@ -32,9 +32,11 @@ $delete_hover: #F00;
 // Grays
 $gray: #666;
 $gray_dark: #191e23;
-$gray_border: #ccd0d4;
+$gray_border_default: #ccd0d4;
+$gray_border: var(--tr-border-color, $gray_border_default);
 $gray_icon: #9B9B9B;
-$gray_border_input: #7e8993;
+$gray_border_input_default: #7e8993;
+$gray_border_input: var(--tr-input-border-color, $gray_border_input_default);
 // @link https://make.wordpress.org/core/2019/10/18/noteworthy-admin-css-changes-in-wordpress-5-3/
 
 $gray_bg_disabled: #f7f7f7;

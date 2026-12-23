@@ -9,6 +9,7 @@ import { wp_editor_init } from './fn/editor.js';
 import { tabs } from './fn/tabs.js';
 import { scrollableTabs } from './fn/scrollable-tabs.js';
 import { date_picker } from './fn/date_picker.js';
+import { fieldControls } from './fn/field-controls.js';
 import { sorting } from './fn/sorting.js';
 
 ;jQuery(function($) {
@@ -16,7 +17,7 @@ import { sorting } from './fn/sorting.js';
     tr_editor_height();
     scrollableTabs();
 
-    [sorting, date_picker, color_picker, chosen].forEach(function(caller) {
+    [sorting, date_picker, color_picker, chosen, fieldControls].forEach(function(caller) {
         caller($(document));
         TypeRocket.repeaterCallbacks.push(caller);
     });

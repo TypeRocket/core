@@ -10,6 +10,12 @@ class Color extends Field implements ScriptField
 {
     use DefaultSetting;
 
+    /** Allow an optional alpha channel in the submitted hex color. */
+    public function allowAlpha(bool $enabled = true): static
+    {
+        return $this->setSetting('allow_alpha', $enabled);
+    }
+
     /**
      * Run on construction
      */
@@ -36,7 +42,12 @@ class Color extends Field implements ScriptField
         $value = $this->setCast('string')->getValue();
         $default = $this->getDefault();
         $value = !empty($value) ? $value : $default;
-        $value = !empty($value) ? Sanitize::hex( $value ) : null;
+        $alpha = $this->getSetting('allow_alpha');
+        if ($alpha && is_string($value) && preg_match('/^#?([a-f0-9]{8})$/iD', $value, $match)) {
+            $value = '#' . $match[1];
+        } else {
+            $value = !empty($value) ? Sanitize::hex( $value ) : null;
+        }
 
         $this->removeAttribute( 'name' );
         $this->attrClass('tr-color-picker');
@@ -63,7 +74,8 @@ class Color extends Field implements ScriptField
         }
 
 
-        return (string) Html::input( 'text', $name, $value, $this->getAttributes() );
+        $input = (string) Html::input( 'text', $name, $value, $this->getAttributes() );
+        return $alpha ? '<div class="tr-color-alpha">' . $input . '</div>' : $input;
     }
 
     /**

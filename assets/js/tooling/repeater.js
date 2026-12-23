@@ -88,7 +88,7 @@ export function tr_repeater() {
         $el.slideUp(300, function() {
             $el.remove();
             let $children = $items.children();
-            tr_repeater_limit(limit, $children, 0)
+            tr_repeater_limit(limit, $children, 0, $items.parent());
         });
 
     });
@@ -122,6 +122,14 @@ export function tr_repeater() {
 
         tr_repeater_item_template($repeater, function($new, $fields) {
             $new.prependTo($fields).scrollTop('100%').focus();
+        });
+    });
+
+    $(document).on('click', '.tr-repeater-insert', function() {
+        const $row = $(this).parent();
+        tr_repeater_item_template($row.closest('.tr-repeater'), ($new) => {
+            $new.insertAfter($row).focus();
+            wp.a11y?.speak(__('Row inserted', 'typerocket-domain'));
         });
     });
 
@@ -173,8 +181,9 @@ export function tr_repeater() {
     $(document).on('click', '.tr-repeater-action-clear', function(e) {
         if (confirm(__('Remove all items?', 'typerocket-domain'))) {
             $(this).parent().parent().next().next().html('');
-            var add = $(this).parent().prev().children();
-            tr_add_button_toggle_limit(add, false);
+            const $repeater = $(this).closest('.tr-repeater');
+            const limit = $repeater.children('.tr-repeater-group-template').children().first().data('limit');
+            tr_repeater_limit(limit, $(), 0, $repeater);
         }
         e.preventDefault();
     });
@@ -190,14 +199,14 @@ export function tr_repeater() {
     });
 }
 
-export function tr_repeater_limit(limit, $fields, increment) {
+export function tr_repeater_limit(limit, $fields, increment, $repeater = $fields.first().closest('.tr-repeater')) {
     let num_fields = $fields.length;
-    let $repeater = $fields.first().parents('.tr-repeater').first();
     let $append = $repeater.children('.tr-repeater-action-add-button');
     let $prepend = $repeater.children('.controls').find('.tr-repeater-action-add-button');
 
     if($prepend.length > 0) {
         let hide = num_fields + increment >= limit;
+        $repeater.toggleClass('tr-at-limit', hide);
         tr_add_button_toggle_limit($prepend, hide);
         tr_add_button_toggle_limit($append, hide);
     }
@@ -229,9 +238,8 @@ export function tr_repeater_item_template($repeater, cb) {
     let limit = $new.data('limit');
 
     let replacement_id = '{{ ' + $new.data('id') + ' }}';
-    tr_replace_repeater_hash($new, replacement_id);
-
-    if( !tr_repeater_limit(limit, $fields.children(), 1) ) {
+    if (!tr_repeater_limit(limit, $fields.children(), 1, $repeater)) {
+        tr_replace_repeater_hash($new, replacement_id);
         cb($new, $fields)
     }
 }

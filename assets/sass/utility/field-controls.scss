@@ -1,0 +1,170 @@
+.tr-label-with-tooltip {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+
+    .wp-tooltip__toggle:not(:hover, :focus) {
+        color: $gray_border;
+        @media (prefers-contrast: more) { color: currentColor; }
+    }
+}
+
+.tr-text-input {
+    > .button.button-compact.tr-field-action {
+        display: inline-grid;
+        place-items: center;
+        margin-inline-start: 4px;
+        padding: 0;
+        min-inline-size: var(--tr-field-control-size);
+        > span.dashicons { font-size: 18px; line-height: 20px; }
+    }
+    > input:has(~ .tr-field-action) { min-width: 0; }
+}
+
+.tr-control-section .tr-data-full:has(> .tr-radio-other) {
+    --tr-radio-indent: 22px;
+
+    @media (max-width: 782px) {
+        --tr-radio-indent: 31px;
+    }
+
+    > li > label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+
+        > input[type=radio] { margin: 0; }
+    }
+
+    > .tr-radio-other > input.tr-radio-other-value[type=text] {
+        display: block;
+        margin-block: 8px 2px;
+        margin-inline-start: var(--tr-radio-indent);
+        width: calc(100% - var(--tr-radio-indent));
+        max-width: 26em;
+
+        &:disabled { display: none; }
+    }
+}
+
+.tr-checkboxes-toggle {
+    display: inline-block;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.tr-control-section textarea.tr-textarea-auto {
+    box-sizing: border-box;
+    field-sizing: content;
+    min-block-size: 3lh;
+    resize: none;
+}
+
+.tr-color-alpha {
+    $checks: conic-gradient(#d4d7dc 25%, white 0 50%, #d4d7dc 0 75%, white 0) 0 0 / 10px 10px;
+
+    .wp-picker-container {
+        row-gap: 6px;
+
+        .wp-color-result.button {
+            background: linear-gradient(var(--tr-alpha-color), var(--tr-alpha-color)), $checks;
+        }
+    }
+
+    label.tr-color-opacity {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        max-width: 100%;
+        margin-inline: 4px;
+        font-size: 13px;
+        font-weight: normal;
+        font-variant-numeric: tabular-nums;
+
+        span { min-width: 4ch; text-align: end; }
+    }
+
+    // Keep the opacity gradient visible when the base range styles apply focus.
+    input[type=range] {
+        direction: ltr;
+        width: 150px;
+        min-width: 0;
+        margin: 0;
+        height: 32px;
+
+        &:focus-visible { outline: 2px solid var(--tr-profile-color); outline-offset: 2px; }
+        &:disabled { cursor: default; opacity: .5; }
+
+        @mixin opacity-track {
+            background: linear-gradient(to right, transparent, var(--tr-alpha-rgb)), $checks;
+            height: 12px;
+            border-radius: 6px;
+        }
+
+        &::-webkit-slider-runnable-track { @include opacity-track; }
+        &::-webkit-slider-thumb { margin-top: -5px; }
+        &::-moz-range-track { @include opacity-track; }
+        &::-moz-range-progress { background: transparent; border: 0; }
+    }
+}
+
+// Shared image view switches and Pro button groups.
+.tr-button-group {
+    display: inline-flex;
+    border-radius: var(--tr-button-radius);
+    flex-wrap: wrap;
+    row-gap: 4px;
+
+    :is(label, .tr-button-option) > .button.button-compact {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+        justify-content: center;
+        min-block-size: var(--tr-field-control-size, 32px);
+        min-inline-size: 36px;
+        margin: 0;
+        box-sizing: border-box;
+        padding-inline: 10px;
+        cursor: pointer;
+        border: 1px solid var(--tr-profile-color);
+        border-radius: 0;
+        color: var(--tr-profile-color);
+    }
+
+    // WordPress gives compact Dashicons a 30px line box even inside flex buttons.
+    :is(label, .tr-button-option) > .button.button-compact :is(svg, .dashicons, .tr-button-graphic) {
+        display: block;
+        width: 20px;
+        height: 20px;
+        line-height: 20px;
+        margin: 0;
+        padding: 0;
+    }
+
+    &:not(.tr-button-group-columns) {
+        :is(label, .tr-button-option):first-of-type .button.button-compact {
+            border-start-start-radius: var(--tr-button-radius);
+            border-end-start-radius: var(--tr-button-radius);
+        }
+        :is(label, .tr-button-option):last-of-type .button.button-compact {
+            border-start-end-radius: var(--tr-button-radius);
+            border-end-end-radius: var(--tr-button-radius);
+        }
+        label + label, .tr-button-option + .tr-button-option { margin-inline-start: -1px; }
+    }
+
+    .tr-button-option { display: inline-flex; }
+    .tr-button-option button:focus-visible {
+        outline: 2px solid var(--tr-profile-color);
+        outline-offset: 2px;
+        z-index: 1;
+    }
+
+    label > input:checked + .button.button-compact,
+    .tr-button-option > .button.button-compact[aria-checked=true] {
+        color: white;
+        background: var(--tr-profile-color);
+
+        > :is(.dashicons, .tr-button-graphic) { color: inherit; }
+    }
+}

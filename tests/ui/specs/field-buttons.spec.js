@@ -161,7 +161,17 @@ test('uses compact sizes across Core field controls and the default size for sub
   });
   await expectCompactControls(media, ['.tr-image-edit']);
   await expect(media.getByRole('link', { name: 'Edit', exact: true })).toHaveClass(/\bdashicons-edit\b/);
-  await expect(media.locator('.tr-image-picker-placeholder img')).toBeVisible();
+  const thumbnail = media.locator('.tr-image-picker-placeholder img');
+  await expect(thumbnail).toBeVisible();
+  const square = await media.locator('.tr-image-single').boundingBox();
+  const icon = await thumbnail.boundingBox();
+  expect(square.width).toBe(150);
+  expect(square.height).toBe(150);
+  expect(icon.width).toBe(48);
+  expect(icon.x + icon.width / 2).toBeCloseTo(square.x + square.width / 2);
+  expect(icon.y + icon.height / 2).toBeCloseTo(square.y + square.height / 2);
+  const actions = await media.locator('.tr-image-actions').boundingBox();
+  expect(actions.x + actions.width).toBeLessThan(square.x + square.width);
   await expect(media).toHaveScreenshot('media-edit-button-modern.png');
 
   const lists = page.locator('#fixture-button-lists');
@@ -180,6 +190,16 @@ test('uses compact sizes across Core field controls and the default size for sub
     '.tr-repeater-controls .tr-repeater-remove',
   ]);
   await expect(lists).toHaveScreenshot('list-buttons-modern.png');
+  const chosen = lists.locator('.tr-search-multiple .tr-search-chosen-item').first();
+  const removeChoice = chosen.locator('.tr-search-chosen-item-remove');
+  await expect(chosen).toHaveCSS('background-color', 'rgb(246, 247, 247)');
+  await removeChoice.hover();
+  await expect(removeChoice).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(removeChoice).toHaveCSS('text-shadow', 'none');
+  await page.mouse.move(0, 0);
+  await removeChoice.focus();
+  await expect(removeChoice).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(removeChoice).toHaveCSS('box-shadow', 'none');
   await page.route(/\/(wp-json|tr-api|\?rest_route).*search/i, (route) => route.fulfill({
     json: {
       search_type: 'post_type',
@@ -208,6 +228,10 @@ test('uses compact sizes across Core field controls and the default size for sub
   const pickers = page.locator('#fixture-button-pickers');
   await expectCompactControls(pickers, ['.wp-color-result']);
   const color = pickers.locator('.wp-picker-container').first();
+  const colorText = color.locator('.wp-color-result-text');
+  await expect(colorText).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const border = await color.locator('.wp-color-result').evaluate(button => getComputedStyle(button).borderColor);
+  await expect(colorText).toHaveCSS('color', border);
   await color.locator('.wp-color-result').click();
   await expectCompactControls(color, ['.wp-picker-default']);
   await expect(color).toHaveScreenshot('color-picker-buttons-modern.png');
@@ -257,6 +281,7 @@ test('uses compact sizes across Core field controls and the default size for sub
 
   await media.locator('.tr-image-picker-clear').press('Enter');
   await expect(media.locator('.tr-image-edit')).toHaveCount(0);
+  await expect(media.locator('.tr-image-single')).toBeHidden();
   await media.locator('.tr-file-picker-button').press('Enter');
   await page.evaluate(() => {
     const picker = wp.media.frames.file_frame;
@@ -267,6 +292,13 @@ test('uses compact sizes across Core field controls and the default size for sub
   });
   const file = media.locator('.tr-file-picker-placeholder a');
   await expect(file).toBeVisible();
+  const fileIcon = file.locator('.dashicons-format-image');
+  await expect(fileIcon).toHaveAttribute('aria-hidden', 'true');
+  const borderColor = await file.evaluate(link => getComputedStyle(link).borderTopColor);
+  await expect(fileIcon).toHaveCSS('color', borderColor);
+  await file.hover();
+  await expect(fileIcon).toHaveCSS('color', borderColor);
+  await expect(file).toHaveCSS('border-radius', '2px');
   await media.locator('.tr-file-picker-clear').press('Enter');
   await expect(file).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -375,5 +407,82 @@ test('uses compact sizes for grid controls and their dialogs', async ({ page }) 
   await expectCompactControls(importer.locator('.ui-dialog-buttonpane'), ['.button']);
   await expectCompactFileButton(importer.locator('input[type="file"]'));
   await expect(importer.getByRole('button', { name: 'Replace grid' })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('image color modes initialize together and replace or clear independently', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto(fixture);
+  const field = page.locator('#fixture-button-image-modes .tr-image-modes');
+  const light = field.getByRole('radio', { name: 'Light mode' });
+  const dark = field.getByRole('radio', { name: 'Dark mode' });
+  const lightId = field.locator('[data-mode=light] input');
+  const darkId = field.locator('[data-mode=dark] input');
+  const insert = field.locator('.tr-image-picker-button');
+  const clear = field.locator('.tr-image-picker-clear');
+  const current = field.locator('.tr-image-variant:not([hidden])');
+  const sync = field.getByRole('button', { name: 'Sync all' });
+  await expect(light).toHaveCSS('border-radius', '2px 0px 0px 2px');
+  await expect(dark).toHaveCSS('border-radius', '0px 2px 2px 0px');
+  const updated = field.locator('.tr-button-option button.tr-image-updated');
+  const choose = async (button, id, text) => {
+    await button.click();
+    await expect(page.locator('.media-modal:visible .media-button-select')).toHaveText(text);
+    await page.evaluate(id => {
+      const picker = wp.media.frames.image_frame;
+      const url = new URL('/wp-includes/images/w-logo-blue.png', location.href).href;
+      picker.state().get('selection').reset([new wp.media.model.Attachment({ id, url })]);
+      picker.trigger('select');
+      picker.close();
+    }, id);
+  };
+  await expect(light).toBeChecked();
+  await clear.click();
+  await light.press('ArrowRight');
+  await expect(dark).toBeChecked();
+  await clear.click();
+  await expect(sync).toBeDisabled();
+  await choose(insert, 101, 'Insert for both modes');
+  await expect(updated).toHaveCount(2);
+  await expect(sync).toBeEnabled();
+  await expect(lightId).toHaveValue('101');
+  await expect(darkId).toHaveValue('101');
+  await current.locator('img').hover();
+  const replace = current.getByRole('button', { name: 'Replace image for dark mode' });
+  await expect(replace).toHaveAttribute('title', 'Replace image for dark mode');
+  await choose(replace, 102, 'Insert new dark image');
+  await expect(updated).toHaveCount(1);
+  await expect(dark).toHaveClass(/tr-image-updated/);
+  await expect(current.locator('.tr-image-single')).toHaveClass(/tr-image-updated/);
+  await expect(lightId).toHaveValue('101');
+  await expect(darkId).toHaveValue('102');
+  await expect(current.locator('.tr-image-edit')).toHaveAttribute('href', /post=102&/);
+  await dark.press('ArrowLeft');
+  await expect(light).toBeChecked();
+  await choose(insert, 103, 'Insert new light image');
+  await expect(updated).toHaveCount(1);
+  await expect(light).toHaveClass(/tr-image-updated/);
+  await expect(lightId).toHaveValue('103');
+  await expect(darkId).toHaveValue('102');
+  await current.locator('img').hover();
+  await sync.click();
+  await expect(updated).toHaveCount(2);
+  await expect(darkId).toHaveValue('103');
+  await dark.click();
+  await expect(current.locator('.tr-image-edit')).toHaveAttribute('href', /post=103&/);
+  await expect(current.locator('.tr-image-replace')).toHaveAttribute('title', 'Replace image for dark mode');
+  await choose(insert, 104, 'Insert new dark image');
+  await sync.click();
+  await expect(lightId).toHaveValue('104');
+  await expect(updated).toHaveCount(0);
+  await light.click();
+  await current.locator('img').hover();
+  await current.getByRole('button', { name: 'Remove image for light mode' }).click();
+  await expect(lightId).toHaveValue('');
+  await expect(sync).toBeDisabled();
+  await expect(darkId).toHaveValue('104');
+  await dark.click();
+  await clear.click();
+  await expect(darkId).toHaveValue('0');
   expect(errors).toEqual([]);
 });

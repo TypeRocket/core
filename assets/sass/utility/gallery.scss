@@ -39,7 +39,7 @@
     }
 }
 
-.tr-gallery-remove, .tr-image-edit {
+.tr-gallery-remove, .tr-image-edit, .tr-image-actions button {
     @include tr-field-icon-button;
     color: #fff;
     position: absolute;
@@ -66,5 +66,91 @@
 
     &:hover, &:focus {
         background: var(--tr-profile-color);
+    }
+}
+
+.tr-image-single {
+    width: fit-content;
+    max-width: 100%;
+
+    // Keep all three actions inside the preview, even for a small logo.
+    &:has(> img) {
+        display: grid;
+        place-items: center;
+        grid-template-columns: minmax(0, 1fr);
+        box-sizing: border-box;
+        min-width: min(150px, 100%);
+        min-height: 150px;
+        border: 1px solid $gray_border;
+        border-radius: 2px;
+
+        > img {
+            background: transparent;
+            border: 0;
+            margin: 0;
+        }
+    }
+
+    .tr-image-actions {
+        position: absolute;
+        left: 6px;
+        top: 6px;
+        display: flex;
+        flex-wrap: wrap;
+        max-width: calc(100% - 12px);
+        gap: 6px;
+        z-index: 3;
+
+        > .tr-image-edit, > button {
+            position: static;
+            border: 0;
+            &:focus-visible { outline: 2px solid white; box-shadow: 0 0 0 4px var(--tr-profile-color); }
+        }
+
+        .tr-image-replace:is(:hover, :focus) { background: var(--tr-profile-color); }
+    }
+
+    @media (hover: hover) {
+        &:not(:hover, :focus-within) .tr-image-actions button {
+            opacity: 0;
+            pointer-events: none;
+        }
+    }
+}
+
+.tr-image-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+
+    @media (max-width: 782px) {
+        .tr-button-option > .button.button-compact { min-block-size: 40px; }
+    }
+}
+
+.tr-image-modes {
+    container-type: inline-size;
+    .tr-image-mode-controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .tr-image-sync.button { margin: 0; }
+    @container (max-width: 210px) {
+        .tr-image-sync .tr-field-button-label { @include visually-hidden; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .tr-image-single, .tr-button-option > .button.button-compact {
+            transition: box-shadow 240ms ease-out;
+        }
+    }
+    .tr-image-single.tr-image-updated,
+    .tr-button-option > .button.button-compact.tr-image-updated {
+        position: relative;
+        z-index: 1;
+        box-shadow: 0 0 0 2px var(--tr-profile-color), 0 0 12px var(--tr-profile-color);
+        &[aria-checked=false] { background: color-mix(in srgb, var(--tr-profile-color) 14%, white); }
     }
 }

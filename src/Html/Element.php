@@ -64,4 +64,20 @@ class Element
             Html::span(['class' => 'tr-field-button-label'], esc_html($label)),
         ]);
     }
+
+    /** Local view controls have accessible radio behavior without submitting the active view. */
+    public static function fieldViewButtons(string $groupLabel, array $options, string $selected, callable $graphic, bool $showLabels = false): string
+    {
+        $html = '<div class="tr-button-group" role="radiogroup" aria-label="' . esc_attr($groupLabel) . '">';
+        foreach ($options as $label => $value) {
+            $icon = $graphic($value);
+            $active = $value === $selected;
+            $html .= '<span class="tr-button-option" title="' . esc_attr($label) . '">'
+                . '<button type="button" role="radio" class="button button-compact" value="' . esc_attr($value)
+                . '" aria-label="' . esc_attr($label) . '" aria-checked="' . ($active ? 'true' : 'false')
+                . '" tabindex="' . ($active ? '0' : '-1') . '">'
+                . $icon . (!$icon || $showLabels ? esc_html($label) : '') . '</button></span>';
+        }
+        return $html . '</div>';
+    }
 }

@@ -49,7 +49,12 @@ class Repeater extends Field implements ScriptField
         $num_repeaters = count( is_countable($repeats) ? $repeats : []);
         $fields_num = count($this->fields ?? []);
 
-        $headline = $this->title ? '<h2>' . $this->title . '</h2>': '';
+        $title = $this->title;
+        if (!empty($settings['show_row_numbers'])) {
+            $fields_classes .= ' tr-repeater-numbered';
+            $title = $title ?: esc_html__('Row', 'typerocket-domain');
+        }
+        $headline = $title ? '<h2>' . $title . '</h2>' : '';
 
         // add controls
         if (isset( $settings['help'] )) {
@@ -86,7 +91,7 @@ class Repeater extends Field implements ScriptField
         $expand_label = $controls['contract'];
         $expand_icon = 'arrow-up-alt2';
         if(!empty($settings['contracted'])) {
-            $fields_classes = ' tr-repeater-collapse';
+            $fields_classes .= ' tr-repeater-collapse';
             $expanded = 'tr-repeater-contacted';
             $expand_label = $controls['expand'];
             $expand_icon = 'arrow-down-alt2';
@@ -119,9 +124,11 @@ class Repeater extends Field implements ScriptField
         });
 
         $openContainer = '<div class="tr-repeater-controls">'.$controls_html.'</div><div class="tr-repeater-inputs">';
-        $endContainer  = '</div>';
+        $insert = esc_attr__('Insert here', 'typerocket-domain');
+        $endContainer = '</div><button type="button" class="tr-repeater-insert" aria-label="' . $insert
+            . '" title="' . $insert . '"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span></button>';
 
-        $html .= '<div class="tr-repeater">'; // start tr-repeater
+        $html .= '<div class="tr-repeater' . ($num_repeaters >= $this->limit ? ' tr-at-limit' : '') . '">'; // start tr-repeater
 
         // add controls (add, flip, clear all)
         $default_null = Html::input( 'hidden', $this->getAttribute( 'name' ), null, $this->getAttributes() )->getString();
@@ -191,6 +198,12 @@ class Repeater extends Field implements ScriptField
         $html .= '</div>'; // end tr-repeater
 
         return $html;
+    }
+
+    /** Number each row by its current position without changing its saved key. */
+    public function showRowNumbers(bool $enabled = true): static
+    {
+        return $this->setSetting('show_row_numbers', $enabled);
     }
 
     /**
