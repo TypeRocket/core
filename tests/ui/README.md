@@ -23,6 +23,8 @@ This folder is not part of the Composer package (`/tests` is `export-ignore`). P
 
 `specs/data-grid.spec.js` captures the initial standalone and repeater grids in each colour scheme and tests spreadsheet paste, editing, and saving. It also checks cloning a repeater grid when TypeRocket Pro provides the clone control.
 
+Run `npx playwright test data-grid.spec -g "nested repeaters and Matrix"` for nested grid regressions. The fixture supplies duplicate controls for these test rows and its cloneable Matrix panel so the tests also run with Core alone. They cover Ajax insertion, repeat initialization, dormant templates, independent histories, input names, typed cells, reordering, removal, and a WordPress save and reload. Run `npx playwright test data-grid-csv.spec` for CSV import and file-backed saves.
+
 The `repeater-fields` spec exercises `trcoreui_rows` with saved, inserted and duplicated parent and child rows. It checks that templates stay inactive, reinitialization preserves controls, and form submissions keep each row’s values separate. The `field-controls` spec also tests explicit label tooltips. Run both with `npx playwright test repeater-fields field-controls`.
 
 `specs/field-buttons.spec.js` checks Compact sizing for single-line inputs, selects, buttons, and control rows, plus the default submit size in the [TypeRocket Field Buttons demo](http://localhost:8080/wp-admin/admin.php?page=trcoreui_buttons&tr_dev_tools=off).
@@ -79,6 +81,8 @@ npx playwright show-report
 ## Data grid preview
 
 Open [a new fixture draft](http://localhost:8080/wp-admin/post-new.php?post_type=tr_ui_data_grid&tr_dev_tools=off) as a local WordPress admin. The draft starts with a standalone grid and a repeater with two grids. Save the draft to try the normal post editing flow.
+
+Open [nested Repeater grids](http://localhost:8080/wp-admin/post-new.php?post_type=tr_ui_grid_repeater&tr_dev_tools=off) or [Matrix grids](http://localhost:8080/wp-admin/post-new.php?post_type=tr_ui_grid_matrix&tr_dev_tools=off) to check copies manually. Add a panel, add a batch, paste several rows, then duplicate the panel. Change a cell in the copy and move the panel above the original. Save and reload to verify that each panel retained its own values.
 
 ## Baselines
 

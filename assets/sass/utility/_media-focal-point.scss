@@ -1,0 +1,250 @@
+// Use the same compact coordinate inputs in the WordPress sidebar and dialog.
+.tr-media-focal, .tr-media-dialog {
+    .tr-media-axes {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        direction: ltr;
+        width: min(230px, 100%);
+
+        .tr-text-input {
+            flex: 1;
+            min-width: 0;
+            margin: 0;
+            color: #50575e;
+
+            .before, .after {
+                padding-inline: 4px;
+                font-size: 12px;
+                line-height: 1;
+            }
+            .before { color: $gray_dark; font-weight: 600; }
+        }
+
+        input[type=number] {
+            width: 100%;
+            min-width: 0;
+            min-height: 32px;
+            border-radius: 0;
+            border-color: var(--tr-input-border-color);
+            margin: 0;
+            padding: 0 2px;
+            appearance: textfield;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+
+            &::-webkit-inner-spin-button { appearance: none; }
+        }
+    }
+}
+
+.tr-media-focal {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.tr-media-setting {
+    display: grid;
+    grid-template-columns: 30% minmax(0, 1fr);
+    gap: 4%;
+    padding: 6px 2px;
+
+    > .name { text-align: end; line-height: 30px; color: #646970; }
+}
+
+@media (max-width: 782px) {
+    .tr-media-setting {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+        > .name { text-align: start; }
+    }
+}
+
+.wp_attachment_details .tr-media-setting {
+    display: block;
+    padding: 0;
+    margin: 1em 0;
+    > .name { font-weight: 600; color: inherit; }
+}
+
+.tr-media-dialog {
+    box-sizing: border-box;
+    width: min(820px, 94vw);
+    max-height: 92vh;
+    padding: 0;
+    border: 0;
+    border-radius: var(--tr-button-radius);
+    color: #1d2327;
+    box-shadow: 0 10px 50px #0004;
+
+    &::backdrop { background: rgb(0 0 0 / 55%); }
+    form { margin: 0; }
+    header, footer, .tr-media-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    header, footer { padding: 14px 20px; }
+    header { border-bottom: 1px solid var(--tr-border-color); }
+    h2 { font-size: 18px; margin: 0; }
+    p { margin: 14px 20px; text-wrap: pretty; }
+    footer { flex-wrap: wrap; gap: 14px; }
+    .tr-media-actions { margin-inline-start: auto; }
+    .tr-media-axes { flex: 0 0 min(230px, 100%); }
+    .wp-tooltip { display: inline-flex; vertical-align: middle; }
+    .tr-media-axes .tr-text-input > :is(.before, .after) { padding-inline: 7px; }
+    button.button-link { display: flex; color: inherit; border: none; text-decoration: none; }
+    .button-link:focus-visible {
+        outline: 2px solid var(--tr-profile-color);
+        outline-offset: 2px;
+    }
+}
+
+.tr-media-stage {
+    container-type: inline-size;
+    direction: ltr;
+    margin: 0 20px;
+}
+
+// Keep the original bounds visible when the image preview is narrowed.
+.tr-media-stage, .tr-focal-preview {
+    background-color: var(--tr-focal-preview-background, #f0f0f1);
+    border-radius: var(--tr-button-radius);
+}
+
+.tr-media-crop {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    max-width: 100%;
+    height: clamp(220px, 44vh, 400px);
+    padding: 16px;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1px var(--tr-border-color);
+
+    .tr-media-cover {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: var(--tr-x) var(--tr-y);
+        border-radius: inherit;
+    }
+
+    .tr-media-original {
+        position: relative;
+        flex: none;
+        cursor: crosshair;
+        touch-action: none;
+        user-select: none;
+        box-shadow: 0 0 0 1px white, 0 1px 5px #0009;
+        border-radius: inherit;
+
+        img {
+            display: block;
+            width: auto;
+            max-width: min(300px, 46cqw);
+            max-height: clamp(150px, 30vh, 270px);
+            border-radius: inherit;
+            pointer-events: none;
+        }
+
+        &::before, &::after {
+            content: '';
+            position: absolute;
+            left: var(--tr-x);
+            top: var(--tr-y);
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        &::after {
+            width: 22px;
+            height: 22px;
+            border: 2px solid white;
+            box-shadow: 0 0 0 1px #0004, 0 1px 4px #0006;
+        }
+
+        &::before {
+            width: 8px;
+            height: 8px;
+            background: var(--tr-profile-color);
+            box-shadow: 0 0 0 2px white;
+        }
+    }
+}
+
+// Keep the grab area and width control identical in the attachment and field previews.
+.tr-media-crop, .tr-focal-preview {
+    .tr-focal-grip {
+        position: absolute;
+        inset: -1px -1px -1px auto;
+        border-radius: 0 2px 2px 0;
+        width: 32px;
+        cursor: ew-resize;
+        touch-action: none;
+        user-select: none;
+        box-shadow: inset -3px 0 white, inset -4px 0 rgb(0 0 0 / 18%);
+
+        // The entire edge is draggable, including the central grip.
+        &::before, &::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        &::before {
+            right: 0;
+            width: 17px;
+            height: 42px;
+            border-radius: 2px 0 0 2px;
+            background: white;
+            box-shadow: -2px 0 3px rgb(0 0 0 / 16%);
+        }
+        &::after {
+            right: 6px;
+            width: 3px;
+            height: 18px;
+            border-inline: 1px solid $gray_dark;
+        }
+        &:hover, &:focus-visible, &:active {
+            box-shadow: inset -3px 0 var(--tr-profile-color);
+            &::before { background: var(--tr-profile-color); }
+            &::after { border-color: white; }
+        }
+        &:focus-visible { outline: 2px solid var(--tr-profile-color); outline-offset: 1px; }
+    }
+
+    button.tr-focal-readout {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0;
+        padding: 4px 7px;
+        background: rgb(29 35 39 / 85%);
+        color: white;
+        border: 0;
+        border-radius: var(--tr-button-radius);
+        font: inherit;
+        font-size: 12px;
+        line-height: 20px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:disabled { opacity: 1; cursor: default; }
+        &:disabled .dashicons { display: none; }
+        &:enabled:hover, &:focus-visible { background: #1d2327; }
+        &:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+    }
+}

@@ -5,6 +5,7 @@ use Composer\InstalledVersions;
 use TypeRocket\Controllers\FieldsController;
 use TypeRocket\Controllers\RestController;
 use TypeRocket\Elements\BaseForm;
+use TypeRocket\Extensions\MediaFocalPoint;
 use TypeRocket\Http\Cookie;
 use TypeRocket\Http\ErrorCollection;
 use TypeRocket\Http\Redirect;
@@ -168,6 +169,7 @@ class System
      */
     public function initAdminHooks()
     {
+        MediaFocalPoint::register();
         $this->addCss();
         $this->addJs();
 

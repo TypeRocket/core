@@ -238,6 +238,56 @@ class DataGridValidationTest extends TestCase
         $this->assertFalse(Validator::new($rules, ['grid' => $value])->validate());
     }
 
+    public function testOptionalGridsReportOnlyTheInvalidMatrixPanelAndRepeaterRow(): void
+    {
+        $grid = ['columns' => ['Cost'], 'rows' => [['0']], 'column_types' => ['money:USD']];
+        $bad = ['rows' => [['1.234']]] + $grid;
+        $panels = [
+            0 => ['stock' => ['batches' => [0 => ['prices' => $grid], 79 => ['prices' => $bad]]]],
+            4 => ['stock' => ['batches' => []]],
+            5 => ['stock' => ['batches' => [79 => ['label' => 'No grid']]]],
+            81 => ['stock' => ['batches' => [79 => ['prices' => $grid]]]],
+        ];
+        $rules = ['settings.panels.?.stock.batches.?.prices' => '?data_grid'];
+        $validation = Validator::new($rules, ['settings' => ['panels' => $panels]])->validate(true);
+
+        $this->assertSame(['settings.panels.0.stock.batches.79.prices'], array_keys($validation->getErrorFields()));
+        $this->assertStringContainsString('row 2, column 1', $validation->getErrorField('settings.panels.0.stock.batches.79.prices'));
+        $passes = $validation->getPasses();
+        $this->assertSame($grid, $passes['settings.panels.0.stock.batches.0.prices:data_grid']);
+        $this->assertSame($grid, $passes['settings.panels.81.stock.batches.79.prices:data_grid']);
+    }
+
+    public function testMatrixProvisioningKeepsSparseKeysAndColumnModesLocalToEachGrid(): void
+    {
+        $typed = [
+            DataGridValues::MARKER => 'header',
+            DataGridValues::CONSTRAINTS => DataGridValues::signConstraints(true, ['Cost'], 1, 1),
+            'columns' => ['Cost'], 'rows' => [['0']], 'column_types' => ['money:USD'],
+        ];
+        $data = [
+            DataGridValues::MARKER => 'data',
+            'columns' => ['3.1'], 'rows' => [['2']], 'column_types' => ['money:EUR'],
+        ];
+        $panels = [
+            55 => ['stock' => ['prices' => $typed, 'batches' => [92 => ['prices' => $data], 0 => ['prices' => $typed]]]],
+            0 => ['copy' => ['batches' => [92 => ['prices' => $typed]]]],
+            9 => ['intro' => ['title' => '0']],
+        ];
+
+        $saved = DataGridValues::provisionFields(['panels' => $panels])['panels'];
+        $expected = ['columns' => ['Cost'], 'rows' => [['0.00']], 'column_types' => ['money:USD']];
+        $this->assertSame([55, 0, 9], array_keys($saved));
+        $this->assertSame([92, 0], array_keys($saved[55]['stock']['batches']));
+        $this->assertSame($expected, $saved[55]['stock']['prices']);
+        $this->assertSame($expected, $saved[55]['stock']['batches'][0]['prices']);
+        $this->assertSame($expected, $saved[0]['copy']['batches'][92]['prices']);
+        $this->assertSame([
+            'columns' => ['3.10'], 'rows' => [['2.00']], 'column_types' => ['money:EUR'],
+        ], $saved[55]['stock']['batches'][92]['prices']);
+        $this->assertSame($panels[9], $saved[9]);
+    }
+
     public function testMoneyAndGridRulesUseTheValidatorMap(): void
     {
         $this->assertTrue(Validator::new(['value' => 'money'], ['value' => '1.20'])->validate());

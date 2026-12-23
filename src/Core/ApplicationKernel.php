@@ -232,6 +232,19 @@ namespace
         }
     }
 
+    /** @return array{x: int, y: int} Percentages from the left and top of the image. */
+    function tr_focal_point(int $attachmentId): array
+    {
+        return \TypeRocket\Extensions\MediaFocalPoint::get($attachmentId);
+    }
+
+    /** CSS object-position or background-position for an attachment. */
+    function tr_object_position(int $attachmentId): string
+    {
+        $point = tr_focal_point($attachmentId);
+        return $point['x'] . '% ' . $point['y'] . '%';
+    }
+
     /**
      * Register a Data Grid CSV context on typerocket_loaded.
      *

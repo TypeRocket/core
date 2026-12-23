@@ -13,6 +13,7 @@ final class CoreBuildTest extends BuildTestCase
     private const VERSIONED_FILES = [
         'js/builder.ext.js',
         'js/core.js',
+        'js/media-focal-point.js',
         'css/core.css',
         'js/global.js',
     ];

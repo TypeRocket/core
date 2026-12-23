@@ -136,6 +136,45 @@ class DataGridCsvSaveTest extends TestCase
         $this->assertSame([$firstRow => ['title' => 'Grid omitted', 'inventory' => $current]], $entries);
     }
 
+    public function testCopyingAMatrixPanelGivesItsNestedCsvANewFileAndKeepsTheOriginalReadable(): void
+    {
+        $post = $this->post();
+        $record = $post->getID();
+        $panel = 17000000000001;
+        $copy = 17000000000002;
+        $batch = 17000000000003;
+        $path = "settings.panels.$panel.stock.batches.$batch.prices";
+        $value = ['columns' => ['Code'], 'rows' => [['001']]];
+        $branch = static fn(array $grid) => ['stock' => ['batches' => [$batch => ['prices' => $grid]]]];
+        $initial = $this->submission(self::POSTS, $record, "settings.panels.$panel.stock.batches.{{ batches }}.prices", $value);
+        $csv = ['settings' => ['panels' => [$panel => $branch($initial)]]];
+        $post->update(DataGridCsv::save([], $csv, self::POSTS, $record));
+        $original = DataGridCsv::reference(self::POSTS, $record, $path);
+
+        $form = $this->submission(self::POSTS, $record, $path, $value);
+        $edited = $form;
+        $edited[DataGridCsv::PAYLOAD] = wp_json_encode(['rows' => [['002']]] + $value);
+        $csv['settings']['panels'] = [$copy => $branch($edited), $panel => $branch($form)];
+        $post->update(DataGridCsv::save([], $csv, self::POSTS, $record));
+
+        $saved = DataGridCsv::reference(self::POSTS, $record, "settings.panels.$copy.stock.batches.$batch.prices");
+        $this->assertSame($original, DataGridCsv::reference(self::POSTS, $record, $path));
+        $this->assertNotSame($original[DataGridCsv::LOCATOR], $saved[DataGridCsv::LOCATOR]);
+        $this->assertSame($value, DataGridCsv::store()->load($original[DataGridCsv::LOCATOR])['grid']);
+        $this->assertSame([['002']], DataGridCsv::store()->load($saved[DataGridCsv::LOCATOR])['grid']['rows']);
+    }
+
+    public function testCsvTemplateCannotBeSubmittedUnderADifferentMatrixComponent(): void
+    {
+        $record = $this->post()->getID();
+        $value = ['columns' => ['Code'], 'rows' => [['001']]];
+        $grid = $this->submission(self::POSTS, $record, 'panels.17000000000001.stock.batches.{{ batches }}.prices', $value);
+        $csv = ['panels' => [17000000000001 => ['other' => ['batches' => [17000000000002 => ['prices' => $grid]]]]]];
+
+        $this->expectException(ModelException::class);
+        DataGridCsv::save([], $csv, self::POSTS, $record);
+    }
+
     public function testStalePostSubmissionPreservesAnExternalCsvEdit(): void
     {
         $post = $this->post();

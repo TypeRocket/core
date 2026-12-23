@@ -11,12 +11,14 @@ const publicPath = 'assets/dist';
 const versionedFiles = [
     '/js/builder.ext.js',
     '/js/core.js',
+    '/js/media-focal-point.js',
     '/css/core.css',
     '/js/global.js',
 ];
 
 const entries = {
     client: 'assets/js/core.js',
+    media: 'assets/js/media-focal-point.js',
     builder: 'assets/js/builder.ext.jsx',
     global: 'assets/js/global.js',
 };

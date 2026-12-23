@@ -26,6 +26,15 @@ function tr_ui_golf_scorecard_columns(): array
     ];
 }
 
+function tr_ui_grid_clone_control(array $controls): array
+{
+    $controls['clone'] ??= [
+        'class' => 'tr-repeater-clone tr-control-icon tr-control-icon-clone',
+        'title' => 'Duplicate',
+    ];
+    return $controls;
+}
+
 add_action('init', static function () {
     $fixture = [
         'public' => false,
@@ -35,6 +44,16 @@ add_action('init', static function () {
         'delete_with_user' => true,
     ];
     register_post_type('tr_ui_data_grid', ['label' => 'Data Grid Fixtures'] + $fixture);
+    register_post_type('tr_ui_grid_matrix', ['label' => 'Matrix Grid Fixture'] + $fixture);
+
+    // Exercise duplication even when the optional Pro controls are absent.
+    add_filter('typerocket_repeater_item_controls', static function ($controls, $field) {
+        if (in_array($field->getName(), ['fixture_deep_groups', 'fixture_deep_entries', 'fixture_optional_entries', 'fixture_batches'], true)) {
+            return tr_ui_grid_clone_control($controls);
+        }
+        return $controls;
+    }, 10, 2);
+
     register_post_type('tr_ui_grid_repeater', ['label' => 'Nested Data Grid Fixture'] + $fixture);
     register_post_type('tr_ui_grid_types', ['label' => 'Typed Data Grid Fixture'] + $fixture);
     register_post_type('tr_ui_grid_invalid', ['label' => 'Invalid Data Grid Fixture'] + $fixture);
@@ -171,6 +190,38 @@ add_filter('typerocket_model_provision_fields', static function (array $fields, 
 }, 10, 2);
 
 add_action('typerocket_loaded', static function () {
+    class TrUiGridPanel extends \TypeRocket\Template\Component
+    {
+        protected $title = 'Stock panel';
+
+        public function feature($name)
+        {
+            return $name === 'cloneable' ? true : parent::feature($name);
+        }
+
+        public function fields()
+        {
+            $form = $this->form();
+            echo $form->dataGrid('Fixture Stock')->setColumns(['SKU', 'Count']);
+            echo $form->repeater('Fixture Batches')->setFields([
+                $form->dataGrid('Fixture Batch')->setColumns(['Lot', 'Units']),
+            ]);
+        }
+    }
+
+    add_filter('typerocket_component_class', static function ($class, $type) {
+        if ($type !== 'tr_ui_grid_panel') {
+            return $class;
+        }
+        add_filter('typerocket_component_item_controls', 'tr_ui_grid_clone_control');
+        return TrUiGridPanel::class;
+    }, 10, 2);
+
+    MetaBox::add('Matrix Grid Preview', 'tr_ui_grid_matrix')->setCallback(static function () {
+        global $post;
+        echo (new BaseForm($post))->group('stock_settings')->matrix('Panels')->setOptions(['tr_ui_grid_panel']);
+    });
+
     tr_data_grid_csv_context('ui_csv_post', 'post', [
         'post_type' => 'tr_ui_grid_csv',
         'fields' => ['inventory', 'csv_settings'],

@@ -208,7 +208,14 @@ const { __ } = wp.i18n;
             $(container).find('.tr-image-background-placeholder').empty().append(
                 $('<img>', { src: url, alt: '', draggable: false })
             );
-            $(field).val(attachment.id).trigger('change');
+            $(field).val(attachment.id);
+            // A null point means center. An absent key keeps the old behavior
+            // when the Media Library integration is disabled or unavailable.
+            if (attachment.trFocalPoint !== undefined) {
+                const point = attachment.trFocalPoint;
+                positionPoint($(container).find('.tr-position-inputs input'), point?.x ?? 50, point?.y ?? 50, true);
+            }
+            $(field).trigger('change');
         });
         wp.media.frames.image_frame = temp_frame;
         wp.media.frames.image_frame.open();
@@ -402,8 +409,7 @@ const { __ } = wp.i18n;
 
     const percent = value => Math.max(0, Math.min(100, Math.round(value)));
 
-    function positionPoint(container, x, y, commit) {
-        const inputs = $(container).find('.tr-position-inputs:not([hidden]) input');
+    function positionPoint(inputs, x, y, commit) {
         inputs.filter('.tr-pos-x').val(percent(x));
         inputs.filter('.tr-pos-y').val(percent(y));
         inputs.trigger('input');
@@ -432,7 +438,7 @@ const { __ } = wp.i18n;
         const rect = this.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         positionPoint(
-            this.closest('.tr-image-field-background'),
+            $(this).closest('.tr-image-field-background').find('.tr-position-inputs:not([hidden]) input'),
             (pointer.clientX - rect.left) * 100 / rect.width,
             (pointer.clientY - rect.top) * 100 / rect.height,
             event.type === 'pointerup'

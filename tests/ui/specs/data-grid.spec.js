@@ -5,6 +5,7 @@ const { serveCssOverrides, watchForErrors } = require('../helpers');
 
 const FIXTURE = '/wp-admin/post-new.php?post_type=tr_ui_data_grid&tr_dev_tools=off';
 const DEEP_REPEATER_FIXTURE = '/wp-admin/post-new.php?post_type=tr_ui_grid_repeater&tr_dev_tools=off';
+const MATRIX_FIXTURE = '/wp-admin/post-new.php?post_type=tr_ui_grid_matrix&tr_dev_tools=off';
 const TYPED_GRID_FIXTURE = '/wp-admin/post-new.php?post_type=tr_ui_grid_types&tr_dev_tools=off';
 const INVALID_GRID_FIXTURE = '/wp-admin/post-new.php?post_type=tr_ui_grid_invalid&tr_dev_tools=off';
 const standalone = (page) => page.locator('#tr-grid-standalone .tr-data-grid');
@@ -30,6 +31,17 @@ const historyRestore = (entry) => entry.locator('[data-tr-grid-history-target]')
 const historyConfirmation = (entry) => entry.locator('.tr-data-grid-history-confirmation');
 const groupTitle = (group) => group.locator('input[name$="[fixture_group_title]"]');
 const groupGrid = (group) => group.locator('.tr-data-grid');
+
+const groupItems = (repeatable) => repeatable.locator(':scope > .tr-repeater-fields > .tr-repeater-group');
+const addGroup = (repeatable) => repeatable.locator(':scope > .controls .tr-repeater-action-add').click();
+const duplicateGroup = (group) => group.locator(':scope > .tr-repeater-controls .tr-repeater-clone').click();
+const firstCell = (grid) => cells(rows(grid).first()).first();
+
+async function repeatInitialization(group) {
+  await group.evaluate((element) => {
+    for (const callback of TypeRocket.repeaterCallbacks) callback(jQuery(element));
+  });
+}
 
 async function chooseAction(item, name) {
   await toggle(item).click();
@@ -1406,11 +1418,17 @@ if (env.schemes.includes('modern')) {
     });
   });
 
-  test.describe('data grids in nested repeaters', () => {
+  test.describe('data grids in nested repeaters and Matrix', () => {
+    let pageErrors;
+    test.beforeEach(({ page }) => {
+      pageErrors = watchForErrors(page);
+    });
+    test.afterEach(() => {
+      expect(pageErrors, 'JavaScript errors on the page').toEqual([]);
+    });
     test.use({ storageState: path.join(env.authDir, 'modern.json') });
 
     test('validates an optional typed grid explicitly inside grouped nested repeaters', async ({ page }) => {
-      const errors = watchForErrors(page);
       await serveCssOverrides(page);
       await page.goto(DEEP_REPEATER_FIXTURE);
 
@@ -1468,16 +1486,158 @@ if (env.schemes.includes('modern')) {
       omitted.set(titleName, 'Amount omitted');
       await submit(omitted);
       await expect(title).toHaveValue('Amount omitted');
-      expect(errors, 'JavaScript errors on the page').toEqual([]);
+    });
+
+    test('nested clones retain edits and independent history through a second generation', async ({ page }) => {
+      await page.goto(DEEP_REPEATER_FIXTURE);
+      const outer = page.locator('.tr-grid-deep-outer > .control > .tr-repeater');
+      const parents = groupItems(outer);
+      const inner = (index) => parents.nth(index).locator('.tr-grid-deep-inner > .control > .tr-repeater');
+      const entry = (index, child) => groupItems(inner(index)).nth(child);
+      const counts = (index, child) => entry(index, child).locator('.tr-grid-deep-counts .tr-data-grid');
+      const notes = (index, child) => entry(index, child).locator('.tr-grid-deep-notes .tr-data-grid');
+      await addGroup(outer);
+      await addGroup(inner(0));
+      const original = counts(0, 0);
+      await pasteGrid(firstCell(original), '001\t0\n002\t7');
+      await firstCell(notes(0, 0)).fill('Source');
+      await duplicateGroup(parents.first());
+      await duplicateGroup(entry(1, 0));
+      const copy = counts(1, 1);
+      const paths = new Set();
+      const ids = new Set();
+      for (const [parent, child] of [[0, 0], [1, 0], [1, 1]]) {
+        const grid = counts(parent, child);
+        paths.add(await expectDeepEntryNames(entry(parent, child), grid, notes(parent, child)));
+        ids.add(await actionPanelId(columns(grid).first()));
+        await expectGrid(grid, ['Item', 'Count'], [['001', '0'], ['002', '7']]);
+      }
+      expect(paths.size).toBe(3);
+      expect(ids.size).toBe(3);
+      await expect(historyAction(copy, 'undo')).toBeDisabled();
+      await firstCell(copy).fill('New');
+      await action(copy, 'add-row').click();
+      await repeatInitialization(parents.nth(1));
+      await repeatInitialization(entry(1, 1));
+      await historyAction(copy, 'undo').click();
+      await expect(rows(copy)).toHaveCount(2);
+      await expect(historyAction(counts(1, 0), 'undo')).toBeDisabled();
+      await expect(historyAction(original, 'undo')).toBeEnabled();
+      await firstCell(notes(1, 0)).fill('Copy');
+      await saveDraftAndReload(page, 'Second generation copies');
+      await expectGrid(original, ['Item', 'Count'], [['001', '0'], ['002', '7']]);
+      await expectGrid(copy, ['Item', 'Count'], [['New', '0'], ['002', '7']]);
+      await expect(firstCell(notes(1, 0))).toHaveValue('Copy');
+      await expect(firstCell(notes(1, 1))).toHaveValue('Source');
+      await expect(outer.locator('.tr-repeater-group-template .tr-data-grid [name]')).toHaveCount(0);
+    });
+
+    test('nested typed grids keep inserted rows in order and discard removed values on a second save', async ({ page }) => {
+      await page.goto(DEEP_REPEATER_FIXTURE);
+      const outer = page.locator('#tr-grid-grouped-optional .tr-repeater').first();
+      await addGroup(outer);
+      const inner = groupItems(outer).first().locator('.tr-repeater').first();
+      const entries = groupItems(inner);
+      const grid = (index) => groupGrid(entries.nth(index));
+      await addGroup(inner);
+      await pasteGrid(firstCell(grid(0)), 'Keep\t0\nDiscard\t42');
+      await duplicateGroup(entries.first());
+      await firstCell(grid(1)).fill('Last');
+      await entries.first().locator(':scope > .tr-repeater-insert').focus();
+      await page.keyboard.press('Enter');
+      await expect(entries).toHaveCount(3);
+      await expectGrid(grid(1), ['Item', 'Amount'], [['', '']]);
+      await pasteGrid(firstCell(grid(1)), 'Middle\t1.2');
+      await saveDraftAndReload(page, 'Inserted typed rows');
+      await expectGrid(grid(1), ['Item', 'Amount'], [['Middle', '1.20']]);
+      await expectGrid(grid(2), ['Item', 'Amount'], [['Last', '0.00'], ['Discard', '42.00']]);
+      await chooseAction(rows(grid(0)).last(), 'remove-row');
+      page.once('dialog', (dialog) => dialog.accept());
+      await entries.last().locator(':scope > .tr-repeater-controls .tr-repeater-remove').click();
+      await expect(entries).toHaveCount(2);
+      await saveDraftAndReload(page, 'Inserted typed rows');
+      await expect(entries).toHaveCount(2);
+      await expectGrid(grid(0), ['Item', 'Amount'], [['Keep', '0.00']]);
+      await expectGrid(grid(1), ['Item', 'Amount'], [['Middle', '1.20']]);
+    });
+
+    test('Matrix initializes Ajax grids once and keeps nested templates dormant', async ({ page }) => {
+      await page.goto(MATRIX_FIXTURE);
+      const matrix = page.locator('.tr-matrix');
+      const panels = groupItems(matrix);
+      const add = matrix.locator('.tr-matrix-add-button');
+      await add.click();
+      const panel = panels.first();
+      const stock = groupGrid(panel).first();
+      const batches = panel.locator('.tr-repeater').first();
+      await expect(historyAction(stock, 'undo')).toBeDisabled();
+      await action(stock, 'add-column').click();
+      await addGroup(batches);
+      const batch = groupGrid(groupItems(batches).first());
+      await action(batch, 'add-row').click();
+      const stockMenu = await actionPanelId(columns(stock).first());
+      expect(await actionPanelId(columns(batch).first())).not.toBe(stockMenu);
+      await repeatInitialization(panel);
+      await expect(batches.locator('.tr-repeater-group-template .tr-data-grid [name]')).toHaveCount(0);
+      await expect(batches.locator('.tr-repeater-group-template [aria-controls]')).toHaveCount(0);
+      await historyAction(batch, 'undo').click();
+      await expect(rows(batch)).toHaveCount(1);
+      await expect(columns(stock)).toHaveCount(3);
+      await historyAction(stock, 'undo').click();
+      await expect(columns(stock)).toHaveCount(2);
+      await historyAction(batch, 'redo').click();
+      await expect(rows(batch)).toHaveCount(2);
+      await add.click();
+      await expect(panels).toHaveCount(2);
+      await expect(groupItems(panels.first().locator('.tr-repeater').first())).toHaveCount(0);
+      await expect(historyAction(groupGrid(panels.first()).first(), 'undo')).toBeDisabled();
+    });
+
+    test('Matrix copies a populated panel and saves reordered grids under distinct component keys', async ({ page }) => {
+      await page.goto(MATRIX_FIXTURE);
+      const matrix = page.locator('.tr-matrix');
+      const panels = groupItems(matrix);
+      const stock = (index) => groupGrid(panels.nth(index)).first();
+      const batches = (index) => panels.nth(index).locator('.tr-repeater').first();
+      const batch = (index, entry) => groupGrid(groupItems(batches(index)).nth(entry));
+      await matrix.locator('.tr-matrix-add-button').click();
+      await firstCell(stock(0)).fill('Original');
+      await addGroup(batches(0));
+      await pasteGrid(firstCell(batch(0, 0)), 'Lot A\t0\nLot B\t12');
+      await duplicateGroup(panels.first());
+      await expect(panels).toHaveCount(2);
+      await expectGrid(batch(1, 0), ['Lot', 'Units'], [['Lot A', '0'], ['Lot B', '12']]);
+      await expect(historyAction(batch(1, 0), 'undo')).toBeDisabled();
+      await firstCell(stock(1)).fill('Copy');
+      await firstCell(batch(1, 0)).fill('Changed');
+      await addGroup(batches(1));
+      await firstCell(batch(1, 0)).fill('Fresh');
+      const paths = [];
+      for (const index of [0, 1]) {
+        const name = await firstCell(stock(index)).getAttribute('name');
+        expect(name).toMatch(/^tr\[stock_settings\]\[panels\]\[\d+\]\[tr_ui_grid_panel\]\[fixture_stock\]\[rows\]\[0\]\[\]$/);
+        const prefix = name.split('[fixture_stock]')[0];
+        paths.push(prefix);
+        for (let entry = 0; entry <= index; entry++) {
+          expect(await firstCell(batch(index, entry)).getAttribute('name')).toContain(prefix + '[fixture_batches]');
+        }
+      }
+      expect(paths[0]).not.toBe(paths[1]);
+      await panels.first().press('ArrowDown');
+      await expect(firstCell(stock(0))).toHaveValue('Copy');
+      await saveDraftAndReload(page, 'Copied inventory panels');
+      await expect(panels).toHaveCount(2);
+      await expect(firstCell(stock(0))).toHaveValue('Copy');
+      await expect(firstCell(stock(1))).toHaveValue('Original');
+      await expectGrid(batch(0, 0), ['Lot', 'Units'], [['Fresh', '']]);
+      await expectGrid(batch(0, 1), ['Lot', 'Units'], [['Changed', '0'], ['Lot B', '12']]);
+      await expectGrid(batch(1, 0), ['Lot', 'Units'], [['Lot A', '0'], ['Lot B', '12']]);
     });
 
     test('keeps multiple grids independent as nested groups are added, edited and saved', async ({ page }) => {
-      const errors = watchForErrors(page);
       await serveCssOverrides(page);
       await page.goto(DEEP_REPEATER_FIXTURE);
 
-      const groupItems = (repeatable) => repeatable.locator(':scope > .tr-repeater-fields > .tr-repeater-group');
-      const addGroup = (repeatable) => repeatable.locator(':scope > .controls .tr-repeater-action-add').click();
       const fieldGrid = (group, field) => group.locator(`.tr-grid-deep-${field} > .control > .tr-data-grid`);
       const outer = page.locator('.tr-grid-deep-outer > .control > .tr-repeater');
       const outerGroups = groupItems(outer);
@@ -1568,7 +1728,6 @@ if (env.schemes.includes('modern')) {
       await expectGrid(freshCounts, ['Item', 'Count'], [['', '']]);
       await expectGrid(fieldGrid(innerGroups.nth(1), 'notes'), ['Date', 'Note'], [['', 'Check stock']]);
       await expectDormantTemplates();
-      expect(errors, 'JavaScript errors on the page').toEqual([]);
     });
   });
 }
