@@ -20,6 +20,7 @@ use TypeRocket\Register\Registry;
 use TypeRocket\Services\Service;
 use TypeRocket\Utility\DataGridValues;
 use TypeRocket\Utility\Helper;
+use TypeRocket\Utility\PackageVersion;
 use TypeRocket\Utility\RuntimeCache;
 use TypeRocket\Utility\Str;
 
@@ -534,17 +535,8 @@ class System
         $urls = Config::getFromContainer()->locate('urls');
         $plugin_version = defined('TYPEROCKET_PLUGIN_VERSION') ? TYPEROCKET_PLUGIN_VERSION : null;
 
-        try {
-            $core_version = InstalledVersions::getVersion('typerocket/core');
-        } catch (\Throwable) {
-            $core_version = __('Another plugin is blocking this information.', 'typerocket-core');
-        }
-
-        try {
-            $pro_version = InstalledVersions::getVersion('typerocket/professional');
-        } catch (\Throwable) {
-            $pro_version = __('NA', 'typerocket-core');
-        }
+        $core_version = PackageVersion::find('typerocket/core', self::class)['version_normalized'] ?? __('Unavailable', 'typerocket-core');
+        $pro_version = PackageVersion::find('typerocket/professional', self::ADVANCED)['version_normalized'] ?? __('NA', 'typerocket-core');
 
         return array_merge([
             'typerocket' => [
