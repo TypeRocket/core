@@ -97,6 +97,15 @@ abstract class Registrable
         'withcomments',
         'withoutcomments',
         'wp_block',
+        'wp_font_face',
+        'wp_font_family',
+        'wp_global_styles',
+        'wp_navigation',
+        'wp_pattern_category',
+        'wp_template',
+        'wp_template_part',
+        'wp_template_part_area',
+        'wp_theme',
         'year',
     ];
 

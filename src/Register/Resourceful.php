@@ -28,6 +28,22 @@ trait Resourceful
     }
 
     /**
+     * Read the template routing configuration without resolving or registering handlers.
+     * @param array $explicit The handlers supplied for explicit template routing.
+     * @return array{mode: string, handlers: array, routes: array<string, \TypeRocket\Http\RouteTemplate>}
+     */
+    protected function templateRoutingConfiguration(array $explicit): array
+    {
+        $convention = $this->templateRoutingOverrides !== null;
+
+        return [
+            'mode' => $convention ? 'convention' : ($explicit ? 'explicit' : 'none'),
+            'handlers' => $this->templateRoutingOverrides ?? $explicit,
+            'routes' => $this->registeredTemplateRoutes,
+        ];
+    }
+
+    /**
      * Find public controller actions for the requested templates.
      *
      * @param string[] $actions The actions this resource supports.

@@ -39,6 +39,7 @@ class CommandCollection extends \ArrayObject
      */
     public function __construct() {
         parent::__construct();
+        array_push($this->commands, ...array_values(WordPressReport::COMMANDS));
         $this->exchangeArray($this->commands);
     }
 

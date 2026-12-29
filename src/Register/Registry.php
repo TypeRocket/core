@@ -6,6 +6,7 @@ use TypeRocket\Core\Config;
 use TypeRocket\Elements\BaseForm;
 use TypeRocket\Models\WPPost;
 use TypeRocket\Utility\Str;
+use WeakMap;
 use WP_Post;
 use WP_Query;
 use WP_Term;
@@ -26,6 +27,33 @@ class Registry
     ];
 
     public static $customs = [];
+
+    /** @var WeakMap<object, string>|null TypeRocket's role in active WordPress registrations. */
+    private static ?WeakMap $resourceRegistrations = null;
+
+    /**
+     * Record whether TypeRocket registered a resource or extended an existing entry.
+     * @param \WP_Post_Type|\WP_Taxonomy $registered The new WordPress registration.
+     * @param object|null $previous The registration that existed immediately before it.
+     * @return void
+     */
+    public static function recordResourceRegistration(object $registered, ?object $previous): void
+    {
+        self::$resourceRegistrations ??= new WeakMap();
+        self::$resourceRegistrations[$registered] = $previous === null
+            ? 'registered'
+            : (self::$resourceRegistrations[$previous] ?? 'extended');
+    }
+
+    /**
+     * Find TypeRocket's role for the currently active WordPress registration.
+     * @param object $registered The active WordPress registration.
+     * @return string|null
+     */
+    public static function getResourceRegistration(object $registered): ?string
+    {
+        return self::$resourceRegistrations[$registered] ?? null;
+    }
 
     /**
      * Add a post type resource

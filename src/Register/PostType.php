@@ -182,6 +182,15 @@ class PostType extends Registrable
     }
 
     /**
+     * Get the configured template handlers and the routes registered for this post type.
+     * @return array
+     */
+    public function getTemplateRouting(): array
+    {
+        return $this->templateRoutingConfiguration($this->templateRoutes);
+    }
+
+    /**
      * Apply the configured handlers using the post type registered with WordPress.
      *
      * @return void
@@ -1055,9 +1064,13 @@ class PostType extends Registrable
         $supports = array_filter(array_unique(array_merge($this->args['supports'] ?: [], $this->metaBoxes)));
         $this->args['supports'] = $this->featureless && empty($supports) ? false : $supports;
         do_action('typerocket_post_type_register_' . $this->id, $this);
+        $previous = get_post_type_object($this->id);
         $postType = register_post_type( $this->id, $this->args );
-        if($postType instanceof WP_Post_Type && ($this->templateRoutes || $this->templateRoutingOverrides !== null)) {
-            $this->refreshTemplateRoutes();
+        if($postType instanceof WP_Post_Type) {
+            Registry::recordResourceRegistration($postType, $previous);
+            if($this->templateRoutes || $this->templateRoutingOverrides !== null) {
+                $this->refreshTemplateRoutes();
+            }
         }
         $this->resource['object'] = $this;
         Registry::addPostTypeResource($this->id, $this->resource);

@@ -1,7 +1,7 @@
 <?php
 namespace TypeRocket\Core;
 
-use Composer\InstalledVersions;
+use TypeRocket\Console\WordPressReport;
 use TypeRocket\Controllers\FieldsController;
 use TypeRocket\Controllers\RestController;
 use TypeRocket\Elements\BaseForm;
@@ -59,6 +59,10 @@ class System
         Container::singleton(self::class, function() {
             return $this;
         }, static::ALIAS);
+
+        if (defined('WP_CLI') && WP_CLI) {
+            WordPressReport::registerWpCli();
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -316,6 +320,15 @@ class System
     }
 
     /**
+     * Get the extension classes loaded during the current request.
+     * @return string[]
+     */
+    public function getLoadedExtensions(): array
+    {
+        return $this->loadedExtensions;
+    }
+
+    /**
      * Load Services
      */
     public function loadServices()
@@ -334,6 +347,15 @@ class System
                 $this->loadedServices[] = get_class($instance);
             }
         }
+    }
+
+    /**
+     * Get the service classes loaded during the current request.
+     * @return string[]
+     */
+    public function getLoadedServices(): array
+    {
+        return $this->loadedServices;
     }
 
     /**

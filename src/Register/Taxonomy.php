@@ -161,6 +161,15 @@ class Taxonomy extends Registrable
     }
 
     /**
+     * Get the configured template handler and the routes registered for this taxonomy.
+     * @return array
+     */
+    public function getTemplateRouting(): array
+    {
+        return $this->templateRoutingConfiguration($this->templateRoute ? ['archive' => $this->templateRoute] : []);
+    }
+
+    /**
      * Apply the configured handler using the taxonomy registered with WordPress.
      *
      * @return void
@@ -538,9 +547,13 @@ class Taxonomy extends Registrable
         }
 
         do_action('typerocket_register_taxonomy_' . $this->id, $this );
+        $previous = get_taxonomy($this->id) ?: null;
         $taxonomy = register_taxonomy( $this->id, $this->postTypes, $this->args );
-        if($taxonomy instanceof \WP_Taxonomy && ($this->templateRoute || $this->templateRoutingOverrides !== null)) {
-            $this->refreshTemplateRoutes();
+        if($taxonomy instanceof \WP_Taxonomy) {
+            Registry::recordResourceRegistration($taxonomy, $previous);
+            if($this->templateRoute || $this->templateRoutingOverrides !== null) {
+                $this->refreshTemplateRoutes();
+            }
         }
         $this->resource['object'] = $this;
         Registry::addTaxonomyResource($this->id, $this->resource);

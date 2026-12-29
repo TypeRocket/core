@@ -614,6 +614,15 @@ class Page extends Registrable
     }
 
     /**
+     * Get the configured controller actions keyed by request method.
+     * @return array
+     */
+    public function getActionMap(): array
+    {
+        return is_array($this->actionMap) ? $this->actionMap : [];
+    }
+
+    /**
      * Invoked if $handler is set
      * @throws \Exception
      */
@@ -737,12 +746,21 @@ class Page extends Registrable
     }
 
     /**
+     * Find the app model used when responding to the page's resource.
+     * @return string|null The model class when it is available.
+     */
+    public function getResourceModelClass(): ?string
+    {
+        $class = \TypeRocket\Utility\Helper::appNamespace('Models\\' . Str::camelize($this->resource));
+        return class_exists($class) ? $class : null;
+    }
+
+    /**
      * Global Vars
      */
     protected function loadGlobalVars() {
         $GLOBALS['_tr_page'] = $this;
-        $class = \TypeRocket\Utility\Helper::appNamespace('Models\\' . Str::camelize($this->resource));
-        if( class_exists( $class ) ) {
+        if( $class = $this->getResourceModelClass() ) {
             $GLOBALS['_tr_resource'] = new $class;
         }
     }

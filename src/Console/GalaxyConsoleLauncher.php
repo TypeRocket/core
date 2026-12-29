@@ -3,6 +3,7 @@ namespace TypeRocket\Console;
 
 use Exception;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Input\ArgvInput;
 use TypeRocket\Core\ApplicationKernel;
 use TypeRocket\Core\Config;
 use TypeRocket\Core\System;
@@ -27,6 +28,17 @@ class GalaxyConsoleLauncher
     public function __construct()
     {
         $this->console = new Application();
+        $input = new ArgvInput();
+
+        // Reports boot WordPress separately so the active install can select its usual overrides.
+        // Use normal command registration when a project may already own the name or alias.
+        $report = WordPressReport::COMMANDS[$input->getFirstArgument()] ?? null;
+        if ($report && !Config::get('galaxy.commands')) {
+            $this->console->addCommand(new $report());
+            $this->console->run($input);
+            return;
+        }
+
         $this->commands = new CommandCollection();
         $this->commands->configure(Config::getFromContainer());
         $wp_root = \TypeRocket\Core\Config::get('galaxy.wordpress');
