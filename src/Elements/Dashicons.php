@@ -272,7 +272,6 @@ class Dashicons
         'dashicons-layout' => '\f538',
         'dashicons-paperclip' => '\f546',
         'dashicons-games' => '\f18a',
-        'dashicons-align-full-width	' => '\f187',
         "dashicons-bank" =>	'\f16a',
         "dashicons-hourglass" =>	'\f18c',
         "dashicons-money-alt" =>	'\f18e',

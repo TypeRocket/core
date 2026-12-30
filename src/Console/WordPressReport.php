@@ -17,6 +17,7 @@ abstract class WordPressReport extends Command
         'inspect:taxonomy' => Commands\InspectTaxonomy::class,
         'inspect:page' => Commands\InspectPage::class,
         'inspect:admin-page' => Commands\InspectAdminPage::class,
+        'inspect:icons' => Commands\InspectIcons::class,
         'route:list' => Commands\ListRoutes::class,
         'service:list' => Commands\ListServices::class,
         'extension:list' => Commands\ListExtensions::class,
